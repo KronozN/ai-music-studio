@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Playlist } from "@/lib/api";
+import Link from "next/link";
 
 export default function PlaylistsPage() {
   const [playlists, setPlaylists] = useState<Playlist[] | null>(null);
@@ -101,7 +102,9 @@ export default function PlaylistsPage() {
             className="flex items-center justify-between rounded-xl border border-neutral-800 bg-neutral-900 p-4"
           >
             <div>
-              <p className="font-medium">{p.name}</p>
+              <Link href={`/playlists/${p.id}`} className="font-medium hover:underline">
+                {p.name}
+              </Link>
               <p className="text-xs text-neutral-400">
                 {p.genres.join(" · ")} · {p.target_duration_minutes} min
               </p>

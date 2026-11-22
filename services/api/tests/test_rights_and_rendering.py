@@ -1,0 +1,230 @@
+from datetime import date, timedelta
+
+from app.models import RightsEvidence, Track, TrackRights
+from app.services.rights import unmet_requirements
+
+P = "/api/v1"
+H = {"X-Actor": "tester"}
+
+
+def make_playlist(client) -> str:
+    r = client.post(
+        f"{P}/playlists",
+        json={"name": "Autumn focus", "genres": ["Lo-fi"], "target_duration_minutes": 45},
+    )
+    return r.json()["id"]
+
+
+def make_track(client, source_type="AI_GENERATED", title="Quiet morning") -> str:
+    r = client.post(f"{P}/tracks", json={"title": title, "source_type": source_type}, headers=H)
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def complete_rights(client, track_id, **overrides):
+    body = {
+        "composition_basis": "PROVIDER_TERMS",
+        "recording_basis": "PROVIDER_TERMS",
+        "commercial_use_allowed": True,
+        "youtube_use_allowed": True,
+        "attribution_required": False,
+        "licence_terms_ref": "Provider terms v3, paid plan",
+        **overrides,
+    }
+    r = client.put(f"{P}/tracks/{track_id}/rights", json=body, headers=H)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def add_evidence(client, track_id):
+    r = client.post(
+        f"{P}/tracks/{track_id}/evidence",
+        json={
+            "kind": "PROVIDER_TERMS_SNAPSHOT",
+            "description": "Terms page capture",
+            "reference": "https://example.com/terms",
+        },
+        headers=H,
+    )
+    assert r.status_code == 201, r.text
+
+
+def submit(client, track_id):
+    return client.post(f"{P}/tracks/{track_id}/rights/submit", headers=H)
+
+
+def decide(client, track_id, decision="APPROVED", comments=None):
+    return client.post(
+        f"{P}/tracks/{track_id}/rights/decision",
+        json={"decision": decision, "comments": comments},
+        headers=H,
+    )
+
+
+def approved_track(client, **kwargs) -> str:
+    track_id = make_track(client, **kwargs)
+    complete_rights(client, track_id)
+    add_evidence(client, track_id)
+    assert submit(client, track_id).status_code == 200
+    assert decide(client, track_id).status_code == 200
+    return track_id
+
+
+def add_to_playlist(client, playlist_id, track_id):
+    return client.post(f"{P}/playlists/{playlist_id}/tracks", json={"track_id": track_id})
+
+
+def status_of(client, track_id) -> str:
+    return client.get(f"{P}/tracks/{track_id}").json()["effective_rights_status"]
+
+
+# ---------- rights workflow ----------
+def test_new_track_is_pending_and_cannot_be_submitted(client):
+    track_id = make_track(client)
+    assert status_of(client, track_id) == "PENDING"
+    r = submit(client, track_id)
+    assert r.status_code == 409
+    assert r.json()["blockers"]
+
+
+def test_public_domain_composition_does_not_cover_the_recording(client):
+    track_id = make_track(client, "PUBLIC_DOMAIN", "Nocturne")
+    complete_rights(
+        client, track_id, composition_basis="PUBLIC_DOMAIN",
+        recording_basis="UNKNOWN", licence_terms_ref=None,
+    )
+    add_evidence(client, track_id)
+    r = submit(client, track_id)
+    assert r.status_code == 409
+    assert any("Recording" in b for b in r.json()["blockers"])
+
+
+def test_ai_track_requires_terms_reference(client):
+    track_id = make_track(client)
+    complete_rights(client, track_id, licence_terms_ref=None)
+    add_evidence(client, track_id)
+    r = submit(client, track_id)
+    assert r.status_code == 409
+    assert any("provider-terms" in b for b in r.json()["blockers"])
+
+
+def test_cannot_decide_a_pending_track(client):
+    track_id = make_track(client)
+    assert decide(client, track_id).status_code == 409
+
+
+def test_rejection_requires_comments(client):
+    track_id = make_track(client)
+    assert decide(client, track_id, "REJECTED").status_code == 422
+
+
+def test_audit_trail_records_each_step(client):
+    track_id = approved_track(client)
+    events = client.get(f"{P}/tracks/{track_id}").json()["events"]
+    names = [e["event"] for e in events]
+    assert names[0] == "CREATED"
+    assert "SUBMITTED" in names and names[-1] == "APPROVED"
+    assert all(e["actor"] == "tester" for e in events)
+
+
+def test_editing_approved_rights_invalidates_approval(client):
+    track_id = approved_track(client)
+    complete_rights(client, track_id, licence_terms_ref="Provider terms v4")
+    assert status_of(client, track_id) == "NEEDS_REVIEW"
+
+
+def test_identical_save_keeps_approval(client):
+    track_id = approved_track(client)
+    complete_rights(client, track_id)  # same values as approved_track used
+    assert status_of(client, track_id) == "APPROVED"
+
+
+def test_expired_licence_is_detected():
+    track = Track(title="x", source_type="LICENSED", rights_status="APPROVED")
+    track.rights = TrackRights(
+        composition_basis="LICENSED", recording_basis="LICENSED",
+        commercial_use_allowed=True, youtube_use_allowed=True,
+        attribution_required=False, licence_terms_ref="Licence #1",
+        licence_expires_on=date(2029, 12, 31),
+    )
+    track.evidence.append(
+        RightsEvidence(kind="LICENCE_DOCUMENT", description="d", reference="r", added_by="t")
+    )
+    assert unmet_requirements(track, today=date(2029, 12, 31)) == []
+    assert any("expired" in m.lower() for m in unmet_requirements(track, today=date(2030, 1, 1)))
+
+    track.rights.licence_expires_on = date.today() - timedelta(days=1)
+    assert track.effective_rights_status == "EXPIRED"
+
+
+# ---------- playlist membership ----------
+def test_rejected_track_cannot_join_playlist(client):
+    playlist_id = make_playlist(client)
+    track_id = make_track(client)
+    complete_rights(client, track_id)
+    add_evidence(client, track_id)
+    submit(client, track_id)
+    assert decide(client, track_id, "REJECTED", "Terms forbid YouTube").status_code == 200
+    assert add_to_playlist(client, playlist_id, track_id).status_code == 409
+
+
+def test_duplicate_track_rejected_and_positions_renumbered(client):
+    playlist_id = make_playlist(client)
+    ids = [make_track(client, title=f"Track {i}") for i in range(3)]
+    for tid in ids:
+        assert add_to_playlist(client, playlist_id, tid).status_code == 201
+    assert add_to_playlist(client, playlist_id, ids[0]).status_code == 409
+
+    r = client.delete(f"{P}/playlists/{playlist_id}/tracks/{ids[0]}")
+    assert [i["position"] for i in r.json()] == [1, 2]
+
+
+# ---------- the render gate ----------
+def test_empty_playlist_cannot_render(client):
+    playlist_id = make_playlist(client)
+    r = client.post(f"{P}/playlists/{playlist_id}/render-requests", json={"render_type": "PREVIEW"})
+    assert r.status_code == 409
+
+
+def test_unapproved_track_blocks_render(client):
+    playlist_id = make_playlist(client)
+    add_to_playlist(client, playlist_id, make_track(client))
+    r = client.post(f"{P}/playlists/{playlist_id}/render-requests", json={"render_type": "FINAL"})
+    assert r.status_code == 409
+    assert any("Quiet morning" in b for b in r.json()["blockers"])
+    readiness = client.get(f"{P}/playlists/{playlist_id}/render-readiness").json()
+    assert readiness["ready"] is False
+
+
+def test_approved_playlist_renders_and_records_manifest(client):
+    playlist_id = make_playlist(client)
+    track_id = approved_track(client)
+    add_to_playlist(client, playlist_id, track_id)
+
+    r = client.post(
+        f"{P}/playlists/{playlist_id}/render-requests",
+        json={"render_type": "PREVIEW"}, headers=H,
+    )
+    assert r.status_code == 202, r.text
+    body = r.json()
+    assert body["status"] == "QUEUED" and body["requested_by"] == "tester"
+    assert body["manifest"][0]["track_id"] == track_id
+    assert body["manifest"][0]["approval_event_id"] is not None
+
+
+def test_one_unapproved_track_blocks_an_otherwise_approved_playlist(client):
+    playlist_id = make_playlist(client)
+    add_to_playlist(client, playlist_id, approved_track(client))
+    add_to_playlist(client, playlist_id, make_track(client, title="Unreviewed"))
+    r = client.post(f"{P}/playlists/{playlist_id}/render-requests", json={"render_type": "FINAL"})
+    assert r.status_code == 409
+    assert len(r.json()["blockers"]) == 1
+
+
+def test_edit_after_approval_blocks_render_again(client):
+    playlist_id = make_playlist(client)
+    track_id = approved_track(client)
+    add_to_playlist(client, playlist_id, track_id)
+    complete_rights(client, track_id, licence_terms_ref="Provider terms v4")
+    r = client.post(f"{P}/playlists/{playlist_id}/render-requests", json={"render_type": "FINAL"})
+    assert r.status_code == 409
