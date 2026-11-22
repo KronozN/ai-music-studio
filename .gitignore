@@ -1,0 +1,12 @@
+node_modules
+.pnp
+.pnp.js
+.next
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+*.db
+.env
+!.env.example
+.DS_Store
