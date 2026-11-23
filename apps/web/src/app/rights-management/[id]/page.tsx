@@ -287,12 +287,12 @@ export default function TrackRightsPage() {
           <textarea className={field} rows={2} value={comments}
             onChange={(e) => setComments(e.target.value)} />
           <div className="mt-3 flex gap-3">
-            <button className={primary} disabled={busy || status !== "NEEDS_REVIEW"}
+            <button className={primary} disabled={busy || status !== "PENDING_REVIEW"}
               onClick={() => decide("APPROVED")}>
               Approve
             </button>
             <button className={secondary}
-              disabled={busy || status !== "NEEDS_REVIEW" || !comments.trim()}
+              disabled={busy || status !== "PENDING_REVIEW" || !comments.trim()}
               onClick={() => decide("REJECTED")}>
               Reject
             </button>

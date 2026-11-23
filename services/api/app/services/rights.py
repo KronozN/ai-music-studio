@@ -78,7 +78,7 @@ def update_rights(db: Session, track: Track, data: RightsUpdate, actor: str) -> 
 
     note = f"Changed: {', '.join(changed)}"
     if track.rights_status == RightsStatus.APPROVED.value:
-        _transition(track, RightsStatus.NEEDS_REVIEW, "INVALIDATED_BY_EDIT", actor, note)
+        _transition(track, RightsStatus.PENDING_REVIEW, "INVALIDATED_BY_EDIT", actor, note)
     elif track.rights_status == RightsStatus.REJECTED.value:
         _transition(track, RightsStatus.PENDING, "REOPENED_BY_EDIT", actor, note)
     else:
@@ -112,7 +112,7 @@ def submit_for_review(db: Session, track: Track, actor: str) -> Track:
     unmet = unmet_requirements(track)
     if unmet:
         raise Conflict("Rights details are incomplete.", unmet)
-    _transition(track, RightsStatus.NEEDS_REVIEW, "SUBMITTED", actor, None)
+    _transition(track, RightsStatus.PENDING_REVIEW, "SUBMITTED", actor, None)
     db.commit()
     db.refresh(track)
     return track
@@ -121,9 +121,9 @@ def submit_for_review(db: Session, track: Track, actor: str) -> Track:
 def decide(
     db: Session, track: Track, decision: str, actor: str, comments: str | None
 ) -> Track:
-    if track.rights_status != RightsStatus.NEEDS_REVIEW.value:
+    if track.rights_status != RightsStatus.PENDING_REVIEW.value:
         raise Conflict(
-            f"Only tracks in NEEDS_REVIEW can be decided (current: {track.rights_status})."
+            f"Only tracks in PENDING_REVIEW can be decided (current: {track.rights_status})."
         )
     if decision == RightsStatus.APPROVED.value:
         unmet = unmet_requirements(track)

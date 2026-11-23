@@ -34,7 +34,7 @@ export type PlaylistCreate = {
 };
 
 export type SourceType = "AI_GENERATED" | "PUBLIC_DOMAIN" | "LICENSED";
-export type RightsStatus = "PENDING" | "NEEDS_REVIEW" | "APPROVED" | "REJECTED";
+export type RightsStatus = "PENDING" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
 export type RightsBasis =
   | "UNKNOWN" | "PUBLIC_DOMAIN" | "LICENSED" | "OWNED" | "PROVIDER_TERMS";
 export type EvidenceKind =

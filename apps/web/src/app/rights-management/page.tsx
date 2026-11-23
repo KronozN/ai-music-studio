@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type TrackSummary } from "@/lib/api";
 import { StatusBadge } from "@/components/status-badge";
 
-const ORDER = ["NEEDS_REVIEW", "PENDING", "EXPIRED", "REJECTED", "APPROVED"];
+const ORDER = ["PENDING_REVIEW", "PENDING", "EXPIRED", "REJECTED", "APPROVED"];
 
 export default function RightsManagementPage() {
   const [tracks, setTracks] = useState<TrackSummary[] | null>(null);

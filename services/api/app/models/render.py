@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Uuid
+from sqlalchemy import DateTime, ForeignKey, String, Uuid
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -17,6 +18,6 @@ class RenderRequest(Base):
     )
     render_type: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(20), default="QUEUED")
-    manifest: Mapped[list] = mapped_column(JSON)
+    manifest: Mapped[list] = mapped_column(JSONB)
     requested_by: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

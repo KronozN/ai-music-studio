@@ -27,44 +27,43 @@ export default function PlaylistDetailPage() {
   const [selected, setSelected] = useState("");
   const [problem, setProblem] = useState<{ message: string; blockers: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
-  
- 
- const fetchAll = useCallback(
-  () =>
-    Promise.all([
-      api.getPlaylist(id),
-      api.listPlaylistTracks(id),
-      api.listTracks(),
-      api.getReadiness(id),
-      api.listRenders(id),
-    ]),
-  [id],
-);
 
-const apply = useCallback(
-  ([p, i, t, r, q]: Awaited<ReturnType<typeof fetchAll>>) => {
-    setPlaylist(p);
-    setItems(i);
-    setAllTracks(t);
-    setReadiness(r);
-    setRenders(q);
-  },
-  [],
-);
+  const fetchAll = useCallback(
+    () =>
+      Promise.all([
+        api.getPlaylist(id),
+        api.listPlaylistTracks(id),
+        api.listTracks(),
+        api.getReadiness(id),
+        api.listRenders(id),
+      ]),
+    [id],
+  );
 
-useEffect(() => {
-  let cancelled = false;
-  fetchAll()
-    .then((data) => {
-      if (!cancelled) apply(data);
-    })
-    .catch((e: Error) => {
-      if (!cancelled) setProblem({ message: e.message, blockers: [] });
-    });
-  return () => {
-    cancelled = true;
-  };
-}, [fetchAll, apply]);
+  const apply = useCallback(
+    ([p, i, t, r, q]: Awaited<ReturnType<typeof fetchAll>>) => {
+      setPlaylist(p);
+      setItems(i);
+      setAllTracks(t);
+      setReadiness(r);
+      setRenders(q);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAll()
+      .then((data) => {
+        if (!cancelled) apply(data);
+      })
+      .catch((e: Error) => {
+        if (!cancelled) setProblem({ message: e.message, blockers: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchAll, apply]);
 
   async function act(action: () => Promise<unknown>) {
     setBusy(true);
