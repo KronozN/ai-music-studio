@@ -130,7 +130,7 @@ def test_audit_trail_records_each_step(client):
 def test_editing_approved_rights_invalidates_approval(client):
     track_id = approved_track(client)
     complete_rights(client, track_id, licence_terms_ref="Provider terms v4")
-    assert status_of(client, track_id) == "NEEDS_REVIEW"
+    assert status_of(client, track_id) == "PENDING_REVIEW"
 
 
 def test_identical_save_keeps_approval(client):
