@@ -27,6 +27,5 @@ def test_rights_events_are_append_only(client, engine):
     created = client.post(f"{API}/tracks", json={"title": "t", "source_type": "AI_GENERATED"})
     assert created.status_code == 201
 
-    with pytest.raises(DBAPIError):
-        with engine.begin() as conn:
-            conn.execute(text("update rights_events set actor = 'tampered'"))
+    with pytest.raises(DBAPIError), engine.begin() as conn:
+        conn.execute(text("update rights_events set actor = 'tampered'"))
