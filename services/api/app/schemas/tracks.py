@@ -1,9 +1,9 @@
-from datetime import date, datetime, timezone
-from typing import Annotated, Any, Literal
+from datetime import date
+from typing import Literal
 from uuid import UUID
 
+from ams_core.enums import EvidenceKind, RightsBasis, RightsStatus, SourceType
 from pydantic import (
-    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -12,50 +12,9 @@ from pydantic import (
     model_validator,
 )
 
-from app.enums import EvidenceKind, RenderType, RightsBasis, RightsStatus, SourceType
+from app.schemas.common import UtcDatetime
 
 
-def _as_utc(value: datetime) -> datetime:
-    # SQLite returns naive datetimes; without this the browser would read UTC as local time.
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
-
-
-UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
-
-
-# ---------- playlists ----------
-class PlaylistCreate(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
-    description: str | None = Field(default=None, max_length=1000)
-    genres: list[str] = Field(min_length=1, max_length=8)
-    target_duration_minutes: int = Field(ge=30, le=60)
-    mood: str | None = Field(default=None, max_length=80)
-
-    @field_validator("genres")
-    @classmethod
-    def clean_genres(cls, value: list[str]) -> list[str]:
-        cleaned = [g.strip() for g in value if g.strip()]
-        if not cleaned:
-            raise ValueError("at least one non-empty genre is required")
-        return cleaned
-
-
-class PlaylistRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    name: str
-    description: str | None
-    genres: list[str]
-    target_duration_minutes: int
-    mood: str | None
-    status: str
-    created_at: UtcDatetime
-
-
-# ---------- tracks and rights ----------
 class TrackCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     source_type: SourceType
@@ -164,42 +123,3 @@ class DecisionRequest(BaseModel):
         if self.decision == "REJECTED" and not (self.comments or "").strip():
             raise ValueError("comments are required when rejecting")
         return self
-
-
-# ---------- playlist items and rendering ----------
-class PlaylistTrackAdd(BaseModel):
-    track_id: UUID
-
-
-class PlaylistTrackRead(BaseModel):
-    position: int
-    track: TrackRead
-
-
-class Blocker(BaseModel):
-    track_id: UUID | None = None
-    title: str | None = None
-    position: int | None = None
-    reason: str
-
-
-class RenderReadiness(BaseModel):
-    playlist_id: UUID
-    ready: bool
-    blockers: list[Blocker]
-
-
-class RenderRequestCreate(BaseModel):
-    render_type: RenderType = RenderType.PREVIEW
-
-
-class RenderRequestRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    playlist_id: UUID
-    render_type: str
-    status: str
-    manifest: list[dict[str, Any]]
-    requested_by: str
-    created_at: UtcDatetime
