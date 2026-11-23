@@ -1,37 +1,11 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 
-from sqlalchemy import (
-    JSON,
-    Boolean,
-    Date,
-    DateTime,
-    ForeignKey,
-    Integer,
-    String,
-    Text,
-    Uuid,
-)
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-class Playlist(Base):
-    __tablename__ = "playlists"
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    name: Mapped[str] = mapped_column(String(120))
-    description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    genres: Mapped[list[str]] = mapped_column(JSON)
-    target_duration_minutes: Mapped[int] = mapped_column(Integer)
-    mood: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="DRAFT")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+from app.models.common import utc_now
 
 
 class Track(Base):
@@ -44,7 +18,7 @@ class Track(Base):
     source_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rights_status: Mapped[str] = mapped_column(String(20), default="PENDING", index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     rights: Mapped["TrackRights"] = relationship(
         back_populates="track", uselist=False, cascade="all, delete-orphan", lazy="selectin"
@@ -85,7 +59,7 @@ class TrackRights(Base):
     licence_terms_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
     licence_expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=_now, onupdate=_now
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )
 
     track: Mapped["Track"] = relationship(back_populates="rights")
@@ -102,7 +76,7 @@ class RightsEvidence(Base):
     description: Mapped[str] = mapped_column(String(500))
     reference: Mapped[str] = mapped_column(String(2000))
     added_by: Mapped[str] = mapped_column(String(120))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
 class RightsEvent(Base):
@@ -117,31 +91,4 @@ class RightsEvent(Base):
     to_status: Mapped[str] = mapped_column(String(20))
     actor: Mapped[str] = mapped_column(String(120))
     comments: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-
-class PlaylistTrack(Base):
-    __tablename__ = "playlist_tracks"
-
-    playlist_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("playlists.id"), primary_key=True
-    )
-    track_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("tracks.id"), primary_key=True
-    )
-    position: Mapped[int] = mapped_column(Integer)
-    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-
-class RenderRequest(Base):
-    __tablename__ = "render_requests"
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    playlist_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("playlists.id"), index=True
-    )
-    render_type: Mapped[str] = mapped_column(String(10))
-    status: Mapped[str] = mapped_column(String(20), default="QUEUED")
-    manifest: Mapped[list] = mapped_column(JSON)
-    requested_by: Mapped[str] = mapped_column(String(120))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
