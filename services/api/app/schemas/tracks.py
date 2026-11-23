@@ -11,7 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.enums import EvidenceKind, RightsBasis, RightsStatus, SourceType
+from ams_core.enums import EvidenceKind, RightsBasis, RightsStatus, SourceType
 from app.schemas.common import UtcDatetime
 
 

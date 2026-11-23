@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from app.enums import RenderType
+from ams_core.enums import RenderType
 from app.schemas.common import UtcDatetime
 from app.schemas.tracks import TrackRead
 

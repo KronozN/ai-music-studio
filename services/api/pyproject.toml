@@ -1,13 +1,17 @@
 [project]
 name = "api"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.165.0",
     "pydantic-settings>=2.16.3",
     "sqlalchemy>=2.1.9",
     "uvicorn[standard]>=0.54.0",
+    "ams-core>=0.1.0",
 ]
+
+[tool.uv.sources]
+ams-core = { workspace = true }
 
 [dependency-groups]
 dev = [

@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_actor
 from app.db import get_db
-from app.enums import RightsStatus, SourceType
+from ams_core.enums import RightsStatus, SourceType
 from app.models import Track
 from app.schemas import (
     DecisionRequest,
