@@ -1,28 +1,14 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-import app.models
 from app.api.v1.router import api_router
 from app.core.config import settings
-from app.db import Base, engine
 from app.services.errors import Conflict
-
-
-@asynccontextmanager
-async def lifespan(_: FastAPI):
-    # Development convenience only. Replace with Alembic migrations before staging.
-    if settings.app_env == "development":
-        Base.metadata.create_all(engine)
-    yield
-
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.2.0",
-    lifespan=lifespan,
+    version="0.3.0",
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
 )
@@ -35,10 +21,12 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Actor"],
 )
 
+
 @app.exception_handler(Conflict)
-async def conflict_handler(_:Request, exc: Conflict) -> JSONResponse:
+async def conflict_handler(_: Request, exc: Conflict) -> JSONResponse:
     return JSONResponse(
-        status_code=409, content={"detail": exc.message, "blockers":exc.blockers}
-        )
-    
+        status_code=409, content={"detail": exc.message, "blockers": exc.blockers}
+    )
+
+
 app.include_router(api_router, prefix=settings.api_v1_prefix)
