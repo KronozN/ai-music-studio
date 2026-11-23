@@ -1,3 +1,5 @@
+import { createClient } from "@/lib/supabase/client";
+
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
@@ -113,6 +115,12 @@ export type RenderRequest = {
   created_at: string;
 };
 
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await createClient().auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -121,6 +129,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: {
       "Content-Type": "application/json",
       "X-Actor": ACTOR,
+      ...(await authHeaders()),
       ...init?.headers,
     },
     cache: "no-store",

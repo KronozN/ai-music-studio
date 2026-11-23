@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { AppShell } from "@/components/app-shell";
 
 export const metadata: Metadata = {
   title: "AI Music Studio",
@@ -12,9 +11,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className="bg-neutral-950 text-neutral-100 antialiased">
-        <AppShell>{children}</AppShell>
-      </body>
+      <body className="bg-neutral-950 text-neutral-100 antialiased">{children}</body>
     </html>
   );
 }
