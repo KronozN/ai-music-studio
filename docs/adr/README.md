@@ -1,0 +1,18 @@
+# Architecture decision records
+
+One file per decision. Change a decision by adding a new ADR that supersedes the old one, never by rewriting history.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-postgres-and-sql-migrations.md) | Postgres (Supabase) with SQL migrations as schema source of truth | Accepted |
+| [0002](0002-status-vocabularies.md) | Separate job and rights status vocabularies | Accepted |
+| [0003](0003-table-naming-and-scoped-licences.md) | README table names; licences recorded per scope | Accepted |
+| [0004](0004-shared-python-core.md) | Shared ams_core package in a uv workspace | Accepted |
+| [0005](0005-langgraph-in-worker.md) | LangGraph runs in the worker | Accepted |
+| [0006](0006-workspace-tenancy.md) | Workspace-based tenancy and roles | Accepted |
+| [0007](0007-auth-and-database-access.md) | API-mediated data access with RLS deny-by-default | Accepted |
+| [0008](0008-queue-semantics.md) | Celery and Redis with Postgres as the source of truth | Accepted |
+| [0009](0009-api-contract-generation.md) | TypeScript types generated from OpenAPI | Accepted |
+| [0010](0010-frontend-patterns.md) | Frontend data and routing patterns | Accepted |
+| [0011](0011-evidence-storage.md) | Private evidence bucket with signed uploads | Accepted |
+| [0012](0012-job-status-delivery.md) | Polling for job status first | Accepted |
