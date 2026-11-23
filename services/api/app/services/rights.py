@@ -1,11 +1,10 @@
-from sqlalchemy.orm import Session
-
 from ams_core.enums import RightsStatus
 from ams_core.rights_rules import unmet_requirements
+from sqlalchemy.orm import Session
+
 from app.models import RightsEvent, RightsEvidence, Track, TrackRights
 from app.schemas import EvidenceCreate, RightsUpdate, TrackCreate
 from app.services.errors import Conflict
-
 
 
 def _transition(

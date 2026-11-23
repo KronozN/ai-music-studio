@@ -1,9 +1,9 @@
 from typing import Any
 from uuid import UUID
 
+from ams_core.enums import RenderType
 from pydantic import BaseModel, ConfigDict
 
-from ams_core.enums import RenderType
 from app.schemas.common import UtcDatetime
 from app.schemas.tracks import TrackRead
 

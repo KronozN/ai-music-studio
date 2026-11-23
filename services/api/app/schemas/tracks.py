@@ -2,6 +2,7 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
+from ams_core.enums import EvidenceKind, RightsBasis, RightsStatus, SourceType
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -11,7 +12,6 @@ from pydantic import (
     model_validator,
 )
 
-from ams_core.enums import EvidenceKind, RightsBasis, RightsStatus, SourceType
 from app.schemas.common import UtcDatetime
 
 

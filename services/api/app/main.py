@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-import app.models  # noqa: F401  (registers tables on Base.metadata)
+import app.models
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.db import Base, engine

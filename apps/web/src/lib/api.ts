@@ -125,7 +125,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
     cache: "no-store",
   });
-  } catch (error) {
+  } catch {
     throw new ApiError("Request failed", 500, []);
   }
 
