@@ -34,3 +34,11 @@ class EvidenceKind(StrEnum):
 class RenderType(StrEnum):
     PREVIEW = "PREVIEW"
     FINAL = "FINAL"
+
+class WorkspaceRole(StrEnum):
+    OWNER = "OWNER"
+    PRODUCER = "PRODUCER"
+    REVIEWER = "REVIEWER"
+    PUBLISHER = "PUBLISHER"
+    VIEWER = "VIEWER"
+        

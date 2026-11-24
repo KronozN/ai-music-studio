@@ -115,6 +115,12 @@ export type RenderRequest = {
   created_at: string;
 };
 
+export type Me = {
+  user: { id: string; email: string | null };
+  workspace: { id: string; name: string; role: string };
+};
+
+
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await createClient().auth.getSession();
   const token = data.session?.access_token;
@@ -164,6 +170,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
 
 export const api = {
   health: () => request<{ status: string }>("/health/ready"),
+  me: () => request<Me>("/me"),
 
   listPlaylists: () => request<Playlist[]>("/playlists"),
   getPlaylist: (id: string) => request<Playlist>(`/playlists/${id}`),
