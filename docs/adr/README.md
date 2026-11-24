@@ -17,3 +17,4 @@ One file per decision. Change a decision by adding a new ADR that supersedes the
 | [0011](0011-evidence-storage.md) | Private evidence bucket with signed uploads | Accepted |
 | [0012](0012-job-status-delivery.md) | Polling for job status first | Accepted |
 | [0013](0013-private-sign-in.md) | Private deployment: invite-only email and password sign-in | Accepted |
+| [0014](0014-jwt-verification-rules.md) | JWT verification rules | Accepted |

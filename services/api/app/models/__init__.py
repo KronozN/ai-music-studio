@@ -1,6 +1,7 @@
 from app.models.playlist import Playlist, PlaylistTrack
 from app.models.render import RenderRequest
 from app.models.track import RightsEvent, RightsEvidence, Track, TrackRights
+from app.models.workspace import Workspace, WorkspaceMember
 
 __all__ = [
     "Playlist",
@@ -10,4 +11,6 @@ __all__ = [
     "RightsEvidence",
     "Track",
     "TrackRights",
+    "Workspace",
+    "WorkspaceMember",
 ]

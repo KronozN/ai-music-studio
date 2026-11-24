@@ -1,4 +1,5 @@
 from app.schemas.common import UtcDatetime
+from app.schemas.me import MeResponse, UserInfo, WorkspaceInfo
 from app.schemas.playlists import PlaylistCreate, PlaylistRead
 from app.schemas.rendering import (
     Blocker,
@@ -26,6 +27,7 @@ __all__ = [
     "EventRead",
     "EvidenceCreate",
     "EvidenceRead",
+    "MeResponse",
     "PlaylistCreate",
     "PlaylistRead",
     "PlaylistTrackAdd",
@@ -38,5 +40,7 @@ __all__ = [
     "TrackCreate",
     "TrackDetail",
     "TrackRead",
+    "UserInfo",
     "UtcDatetime",
+    "WorkspaceInfo",
 ]

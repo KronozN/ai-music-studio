@@ -1,14 +1,24 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.security import get_token_verifier
 from app.services.errors import Conflict
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    get_token_verifier()
+    yield
+      
 app = FastAPI(
     title=settings.app_name,
-    version="0.3.0",
+    version="0.4.0",
+    lifespan=lifespan,
     docs_url="/docs" if settings.app_env != "production" else None,
     redoc_url=None,
 )

@@ -1,13 +1,18 @@
 import os
+import time
+import uuid
 
+import jwt
 import psycopg
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app import models  # noqa: F401  (registers tables on Base.metadata)
+from app.core.security import TokenVerifier, get_token_verifier
 from app.db import Base, get_db
 from app.main import app
 from app.tools.migrate import migrate, to_psycopg_url
@@ -16,6 +21,12 @@ TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+psycopg://ams:ams_dev_password@localhost:5433/ams_test",
 )
+
+ISSUER = "https://test-project.supabase.co/auth/v1"
+AUDIENCE = "authenticated"
+KEY_ID = "test-key-1"
+DEFAULT_USER_ID = "11111111-1111-4111-8111-111111111111"
+_DEFAULT_KEY = object()
 
 
 def _recreate_database(url: str) -> None:
@@ -48,8 +59,53 @@ def engine(database_url):
     eng.dispose()
 
 
+@pytest.fixture(scope="session")
+def signing_key():
+    return ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture(scope="session")
+def make_token(signing_key):
+    def _make(*, key=_DEFAULT_KEY, algorithm="ES256", drop=(), **claim_overrides) -> str:
+        now = int(time.time())
+        claims = {
+            "iss": ISSUER,
+            "aud": AUDIENCE,
+            "sub": str(uuid.uuid4()),
+            "email": "user@example.com",
+            "role": "authenticated",
+            "is_anonymous": False,
+            "iat": now,
+            "exp": now + 3600,
+        }
+        claims.update(claim_overrides)
+        for name in drop:
+            claims.pop(name, None)
+        signing = signing_key if key is _DEFAULT_KEY else key
+        return jwt.encode(claims, signing, algorithm=algorithm, headers={"kid": KEY_ID})
+
+    return _make
+
+@pytest.fixture(scope="session")
+def verifier(signing_key):
+    return TokenVerifier(
+        key_resolver=lambda _token: signing_key.public_key(),
+        issuer=ISSUER,
+        audience=AUDIENCE,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _test_verifier(verifier):
+    """No test may use the real verifier or read Supabase settings from .env."""
+    app.dependency_overrides[get_token_verifier] = lambda: verifier
+    yield
+    app.dependency_overrides.clear()
+    
+    
 @pytest.fixture
-def client(engine):
+def client(engine, signing_key, make_token):
+    """A client signed in as the default test user, with a clean database."""
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
     with engine.begin() as conn:
         conn.execute(text(f"truncate {tables} restart identity cascade"))
@@ -60,6 +116,14 @@ def client(engine):
         with Session() as session:
             yield session
 
+   
     app.dependency_overrides[get_db] = override_db
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+   
+
+    token = make_token(sub=DEFAULT_USER_ID)
+   
+    yield TestClient(
+        app, 
+        headers={"Authorization": f"Bearer {token}"}
+    )
+   
