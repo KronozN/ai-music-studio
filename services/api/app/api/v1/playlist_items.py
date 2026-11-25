@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import Context, get_actor
+from app.api.deps import Context
 from app.db import get_db
 from app.models import Playlist
 from app.repositories import playlists as playlists_repo
@@ -22,7 +22,6 @@ from app.services import rendering as svc
 
 router = APIRouter(prefix="/playlists", tags=["playlist tracks & rendering"])
 DbSession = Annotated[Session, Depends(get_db)]
-Actor = Annotated[str, Depends(get_actor)]
 
 
 def _playlist_or_404(db: Session, ctx, playlist_id: UUID) -> Playlist:
@@ -83,14 +82,10 @@ def render_readiness(playlist_id: UUID, db: DbSession, ctx: Context):
     status_code=status.HTTP_202_ACCEPTED,
 )
 def create_render_request(
-    playlist_id: UUID,
-    payload: RenderRequestCreate,
-    db: DbSession,
-    ctx: Context,
-    actor: Actor,
+    playlist_id: UUID, payload: RenderRequestCreate, db: DbSession, ctx: Context
 ):
     playlist = _playlist_or_404(db, ctx, playlist_id)
-    return svc.create_render_request(db, playlist, payload.render_type, actor)
+    return svc.create_render_request(db, playlist, payload.render_type, ctx.actor)
 
 
 @router.get("/{playlist_id}/render-requests", response_model=list[RenderRequestRead])

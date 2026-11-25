@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, Header, HTTPException, Security, status
+from fastapi import Depends, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -20,12 +20,6 @@ from app.services import workspaces
 logger = logging.getLogger(__name__)
 
 bearer_scheme = HTTPBearer(auto_error=False, description="Supabase access token")
-
-
-def get_actor(x_actor: Annotated[str | None, Header()] = None) -> str:
-    # PLACEHOLDER until Step 1.6 replaces it with the verified user.
-    value = (x_actor or "").strip()
-    return value[:120] if len(value) >= 2 else "anonymous"
 
 
 def _unauthorized(detail: str) -> HTTPException:
@@ -63,6 +57,10 @@ class RequestContext:
     user: AuthUser
     workspace_id: UUID
     role: str
+
+    @property
+    def actor(self) -> str:
+        return self.user.email or str(self.user.id)
 
 
 def get_request_context(

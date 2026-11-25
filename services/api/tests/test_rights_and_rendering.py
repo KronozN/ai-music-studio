@@ -4,7 +4,7 @@ from app.models import RightsEvidence, Track, TrackRights
 from app.services.rights import unmet_requirements
 
 P = "/api/v1"
-H = {"X-Actor": "tester"}
+ACTOR = "user@example.com"  # the verified test user's email claim
 
 
 def make_playlist(client) -> str:
@@ -16,7 +16,7 @@ def make_playlist(client) -> str:
 
 
 def make_track(client, source_type="AI_GENERATED", title="Quiet morning") -> str:
-    r = client.post(f"{P}/tracks", json={"title": title, "source_type": source_type}, headers=H)
+    r = client.post(f"{P}/tracks", json={"title": title, "source_type": source_type})
     assert r.status_code == 201, r.text
     return r.json()["id"]
 
@@ -31,7 +31,7 @@ def complete_rights(client, track_id, **overrides):
         "licence_terms_ref": "Provider terms v3, paid plan",
         **overrides,
     }
-    r = client.put(f"{P}/tracks/{track_id}/rights", json=body, headers=H)
+    r = client.put(f"{P}/tracks/{track_id}/rights", json=body)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -44,20 +44,18 @@ def add_evidence(client, track_id):
             "description": "Terms page capture",
             "reference": "https://example.com/terms",
         },
-        headers=H,
     )
     assert r.status_code == 201, r.text
 
 
 def submit(client, track_id):
-    return client.post(f"{P}/tracks/{track_id}/rights/submit", headers=H)
+    return client.post(f"{P}/tracks/{track_id}/rights/submit")
 
 
 def decide(client, track_id, decision="APPROVED", comments=None):
     return client.post(
         f"{P}/tracks/{track_id}/rights/decision",
         json={"decision": decision, "comments": comments},
-        headers=H,
     )
 
 
@@ -124,7 +122,7 @@ def test_audit_trail_records_each_step(client):
     names = [e["event"] for e in events]
     assert names[0] == "CREATED"
     assert "SUBMITTED" in names and names[-1] == "APPROVED"
-    assert all(e["actor"] == "tester" for e in events)
+    assert all(e["actor"] == ACTOR for e in events)
 
 
 def test_editing_approved_rights_invalidates_approval(client):
@@ -203,11 +201,11 @@ def test_approved_playlist_renders_and_records_manifest(client):
 
     r = client.post(
         f"{P}/playlists/{playlist_id}/render-requests",
-        json={"render_type": "PREVIEW"}, headers=H,
+        json={"render_type": "PREVIEW"},
     )
     assert r.status_code == 202, r.text
     body = r.json()
-    assert body["status"] == "QUEUED" and body["requested_by"] == "tester"
+    assert body["status"] == "QUEUED" and body["requested_by"] == ACTOR
     assert body["manifest"][0]["track_id"] == track_id
     assert body["manifest"][0]["approval_event_id"] is not None
 

@@ -5,7 +5,7 @@ from ams_core.enums import RightsStatus, SourceType
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import Context, get_actor
+from app.api.deps import Context
 from app.db import get_db
 from app.models import Track
 from app.repositories import tracks as repo
@@ -21,7 +21,6 @@ from app.services import rights as svc
 
 router = APIRouter(prefix="/tracks", tags=["tracks & rights"])
 DbSession = Annotated[Session, Depends(get_db)]
-Actor = Annotated[str, Depends(get_actor)]
 
 
 def _get_or_404(db: Session, ctx, track_id: UUID) -> Track:
@@ -39,8 +38,8 @@ def _detail(track: Track) -> TrackDetail:
 
 
 @router.post("", response_model=TrackRead, status_code=status.HTTP_201_CREATED)
-def create_track(payload: TrackCreate, db: DbSession, ctx: Context, actor: Actor):
-    return svc.create_track(db, ctx.workspace_id, payload, actor)
+def create_track(payload: TrackCreate, db: DbSession, ctx: Context):
+    return svc.create_track(db, ctx.workspace_id, payload, ctx.actor)
 
 
 @router.get("", response_model=list[TrackRead])
@@ -59,32 +58,26 @@ def get_track(track_id: UUID, db: DbSession, ctx: Context):
 
 
 @router.put("/{track_id}/rights", response_model=TrackDetail)
-def update_rights(
-    track_id: UUID, payload: RightsUpdate, db: DbSession, ctx: Context, actor: Actor
-):
+def update_rights(track_id: UUID, payload: RightsUpdate, db: DbSession, ctx: Context):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.update_rights(db, track, payload, actor))
+    return _detail(svc.update_rights(db, track, payload, ctx.actor))
 
 
 @router.post(
     "/{track_id}/evidence", response_model=TrackDetail, status_code=status.HTTP_201_CREATED
 )
-def add_evidence(
-    track_id: UUID, payload: EvidenceCreate, db: DbSession, ctx: Context, actor: Actor
-):
+def add_evidence(track_id: UUID, payload: EvidenceCreate, db: DbSession, ctx: Context):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.add_evidence(db, track, payload, actor))
+    return _detail(svc.add_evidence(db, track, payload, ctx.actor))
 
 
 @router.post("/{track_id}/rights/submit", response_model=TrackDetail)
-def submit_for_review(track_id: UUID, db: DbSession, ctx: Context, actor: Actor):
+def submit_for_review(track_id: UUID, db: DbSession, ctx: Context):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.submit_for_review(db, track, actor))
+    return _detail(svc.submit_for_review(db, track, ctx.actor))
 
 
 @router.post("/{track_id}/rights/decision", response_model=TrackDetail)
-def decide(
-    track_id: UUID, payload: DecisionRequest, db: DbSession, ctx: Context, actor: Actor
-):
+def decide(track_id: UUID, payload: DecisionRequest, db: DbSession, ctx: Context):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.decide(db, track, payload.decision, actor, payload.comments))
+    return _detail(svc.decide(db, track, payload.decision, ctx.actor, payload.comments))
