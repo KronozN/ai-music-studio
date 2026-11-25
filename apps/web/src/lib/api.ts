@@ -3,9 +3,6 @@ import { createClient } from "@/lib/supabase/client";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
-// PLACEHOLDER identity until real auth exists. Anyone can send any value.
-const ACTOR = "local-dev";
-
 export class ApiError extends Error {
   status: number;
   blockers: string[];
@@ -134,7 +131,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      "X-Actor": ACTOR,
       ...(await authHeaders()),
       ...init?.headers,
     },
