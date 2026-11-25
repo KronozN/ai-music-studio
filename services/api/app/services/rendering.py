@@ -1,52 +1,85 @@
 from uuid import UUID
 
 from ams_core.enums import RenderType, RightsStatus
+from ams_core.rights_rules import unmet_requirements
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Playlist, PlaylistTrack, RenderRequest, Track
 from app.schemas import Blocker
 from app.services.errors import Conflict
-from app.services.rights import unmet_requirements
 
 
-def list_items(db: Session, playlist_id: UUID) -> list[tuple[PlaylistTrack, Track]]:
+def list_items(
+    db: Session, workspace_id: UUID, playlist_id: UUID
+) -> list[tuple[PlaylistTrack, Track]]:
     rows = db.execute(
         select(PlaylistTrack, Track)
         .join(Track, Track.id == PlaylistTrack.track_id)
-        .where(PlaylistTrack.playlist_id == playlist_id)
+        .where(
+            PlaylistTrack.workspace_id == workspace_id,
+            PlaylistTrack.playlist_id == playlist_id,
+        )
         .order_by(PlaylistTrack.position, PlaylistTrack.track_id)
     ).all()
     return [(link, track) for link, track in rows]
 
 
 def add_track(db: Session, playlist: Playlist, track: Track) -> None:
+    if track.workspace_id != playlist.workspace_id:
+        # Callers load both through scoped lookups, so this is a programming error.
+        raise ValueError("track and playlist belong to different workspaces")
     if track.rights_status == RightsStatus.REJECTED.value:
         raise Conflict("Rejected tracks cannot be added to a playlist.")
-    if db.get(PlaylistTrack, (playlist.id, track.id)) is not None:
-        raise Conflict("Track is already in this playlist.")
-    last = db.scalar(
-        select(func.max(PlaylistTrack.position)).where(PlaylistTrack.playlist_id == playlist.id)
+
+    already = db.scalar(
+        select(PlaylistTrack).where(
+            PlaylistTrack.workspace_id == playlist.workspace_id,
+            PlaylistTrack.playlist_id == playlist.id,
+            PlaylistTrack.track_id == track.id,
+        )
     )
-    db.add(PlaylistTrack(playlist_id=playlist.id, track_id=track.id, position=(last or 0) + 1))
+    if already is not None:
+        raise Conflict("Track is already in this playlist.")
+
+    last = db.scalar(
+        select(func.max(PlaylistTrack.position)).where(
+            PlaylistTrack.workspace_id == playlist.workspace_id,
+            PlaylistTrack.playlist_id == playlist.id,
+        )
+    )
+    db.add(
+        PlaylistTrack(
+            workspace_id=playlist.workspace_id,
+            playlist_id=playlist.id,
+            track_id=track.id,
+            position=(last or 0) + 1,
+        )
+    )
     db.commit()
 
 
-def remove_track(db: Session, playlist_id: UUID, track_id: UUID) -> bool:
-    link = db.get(PlaylistTrack, (playlist_id, track_id))
+def remove_track(db: Session, workspace_id: UUID, playlist_id: UUID, track_id: UUID) -> bool:
+    link = db.scalar(
+        select(PlaylistTrack).where(
+            PlaylistTrack.workspace_id == workspace_id,
+            PlaylistTrack.playlist_id == playlist_id,
+            PlaylistTrack.track_id == track_id,
+        )
+    )
     if link is None:
         return False
     db.delete(link)
     db.flush()  # autoflush is off, so flush before re-reading
-    for index, (item, _track) in enumerate(list_items(db, playlist_id), start=1):
+    for index, (item, _track) in enumerate(list_items(db, workspace_id, playlist_id), start=1):
         item.position = index
     db.commit()
     return True
 
 
-def render_blockers(db: Session, playlist_id: UUID) -> list[Blocker]:
+def render_blockers(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[Blocker]:
     """The rights gate. An empty list means the playlist may be rendered."""
-    items = list_items(db, playlist_id)
+    items = list_items(db, workspace_id, playlist_id)
     if not items:
         return [Blocker(reason="Playlist has no tracks.")]
 
@@ -80,12 +113,12 @@ def render_blockers(db: Session, playlist_id: UUID) -> list[Blocker]:
 def create_render_request(
     db: Session, playlist: Playlist, render_type: RenderType, actor: str
 ) -> RenderRequest:
-    blockers = render_blockers(db, playlist.id)
+    blockers = render_blockers(db, playlist.workspace_id, playlist.id)
     if blockers:
         raise Conflict("Playlist is not cleared for rendering.", [b.reason for b in blockers])
 
     manifest = []
-    for link, track in list_items(db, playlist.id):
+    for link, track in list_items(db, playlist.workspace_id, playlist.id):
         approvals = [e.id for e in track.events if e.event == "APPROVED"]
         manifest.append(
             {
@@ -97,6 +130,7 @@ def create_render_request(
         )
 
     request = RenderRequest(
+        workspace_id=playlist.workspace_id,
         playlist_id=playlist.id,
         render_type=render_type.value,
         status="QUEUED",

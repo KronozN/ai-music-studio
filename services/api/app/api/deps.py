@@ -1,8 +1,11 @@
 import logging
+from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
 from app.core.security import (
     AuthError,
@@ -11,6 +14,8 @@ from app.core.security import (
     TokenVerifier,
     get_token_verifier,
 )
+from app.db import get_db
+from app.services import workspaces
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +52,25 @@ def require_user(
             detail="Authentication is temporarily unavailable.",
         ) from exc
     except AuthError as exc:
-        # Log the reason (never the token). The client only sees a generic message.
         logger.warning("Rejected token: %s", exc)
         raise _unauthorized("Invalid or expired token.") from exc
+
+
+@dataclass(frozen=True)
+class RequestContext:
+    """Who is calling, and which workspace every query must be limited to."""
+
+    user: AuthUser
+    workspace_id: UUID
+    role: str
+
+
+def get_request_context(
+    user: Annotated[AuthUser, Depends(require_user)],
+    db: Annotated[Session, Depends(get_db)],
+) -> RequestContext:
+    _workspace, member = workspaces.ensure_personal_workspace(db, user)
+    return RequestContext(user=user, workspace_id=member.workspace_id, role=member.role)
+
+
+Context = Annotated[RequestContext, Depends(get_request_context)]

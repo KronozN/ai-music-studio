@@ -23,6 +23,7 @@ class Playlist(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("workspaces.id"))
 
 
 class PlaylistTrack(Base):
@@ -36,3 +37,5 @@ class PlaylistTrack(Base):
     )
     position: Mapped[int] = mapped_column(Integer)
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)

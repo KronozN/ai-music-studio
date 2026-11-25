@@ -127,3 +127,12 @@ def client(engine, signing_key, make_token):
         headers={"Authorization": f"Bearer {token}"}
     )
    
+@pytest.fixture
+def make_client(client, make_token):
+    """Clients signed in as other users. Depends on `client` for the database and overrides."""
+
+    def _make(user_id: str | None = None) -> TestClient:
+        token = make_token(sub=user_id or str(uuid.uuid4()))
+        return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+
+    return _make

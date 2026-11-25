@@ -21,3 +21,4 @@ class RenderRequest(Base):
     manifest: Mapped[list] = mapped_column(JSONB)
     requested_by: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)

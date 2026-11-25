@@ -29,6 +29,7 @@ class Track(Base):
     events: Mapped[list["RightsEvent"]] = relationship(
         order_by="RightsEvent.id", cascade="all, delete-orphan", lazy="selectin"
     )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("workspaces.id"))
 
     @property
     def effective_rights_status(self) -> str:
@@ -63,6 +64,7 @@ class TrackRights(Base):
     )
 
     track: Mapped["Track"] = relationship(back_populates="rights")
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
 
 
 class RightsEvidence(Base):
@@ -77,6 +79,7 @@ class RightsEvidence(Base):
     reference: Mapped[str] = mapped_column(String(2000))
     added_by: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
 
 
 class RightsEvent(Base):
@@ -92,3 +95,4 @@ class RightsEvent(Base):
     actor: Mapped[str] = mapped_column(String(120))
     comments: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)

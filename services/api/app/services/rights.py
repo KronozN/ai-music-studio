@@ -12,6 +12,7 @@ def _transition(
 ) -> None:
     track.events.append(
         RightsEvent(
+            workspace_id=track.workspace_id,
             event=event,
             from_status=track.rights_status,
             to_status=to_status.value,
@@ -26,6 +27,7 @@ def _log(track: Track, event: str, actor: str, comments: str | None) -> None:
     """Audit entry that does not change the status."""
     track.events.append(
         RightsEvent(
+            workspace_id=track.workspace_id,
             event=event,
             from_status=track.rights_status,
             to_status=track.rights_status,
@@ -35,8 +37,9 @@ def _log(track: Track, event: str, actor: str, comments: str | None) -> None:
     )
 
 
-def create_track(db: Session, data: TrackCreate, actor: str) -> Track:
+def create_track(db: Session, workspace_id, data: TrackCreate, actor: str) -> Track:
     track = Track(
+        workspace_id=workspace_id,
         title=data.title,
         source_type=data.source_type.value,
         artist_or_provider=data.artist_or_provider,
@@ -44,6 +47,7 @@ def create_track(db: Session, data: TrackCreate, actor: str) -> Track:
         duration_seconds=data.duration_seconds,
         rights_status=RightsStatus.PENDING.value,
         rights=TrackRights(
+            workspace_id=workspace_id,
             composition_basis="UNKNOWN",
             recording_basis="UNKNOWN",
             attribution_required=False,
@@ -51,6 +55,7 @@ def create_track(db: Session, data: TrackCreate, actor: str) -> Track:
     )
     track.events.append(
         RightsEvent(
+            workspace_id=workspace_id,
             event="CREATED",
             from_status=None,
             to_status=RightsStatus.PENDING.value,
@@ -92,6 +97,7 @@ def update_rights(db: Session, track: Track, data: RightsUpdate, actor: str) -> 
 def add_evidence(db: Session, track: Track, data: EvidenceCreate, actor: str) -> Track:
     track.evidence.append(
         RightsEvidence(
+            workspace_id=track.workspace_id,
             kind=data.kind.value,
             description=data.description,
             reference=data.reference,
