@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Security, status
+from ams_core.permissions import Permission, can
+from fastapi import Depends, Header, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -52,23 +53,55 @@ def require_user(
 
 @dataclass(frozen=True)
 class RequestContext:
-    """Who is calling, and which workspace every query must be limited to."""
+    """Who is calling, which workspace every query is limited to, and in what role."""
 
     user: AuthUser
     workspace_id: UUID
     role: str
 
-    @property
-    def actor(self) -> str:
-        return self.user.email or str(self.user.id)
-
 
 def get_request_context(
     user: Annotated[AuthUser, Depends(require_user)],
     db: Annotated[Session, Depends(get_db)],
+    x_workspace_id: Annotated[str | None, Header()] = None,
 ) -> RequestContext:
-    _workspace, member = workspaces.ensure_personal_workspace(db, user)
+    # Every user always has a personal workspace. It is the default.
+    _personal, personal_member = workspaces.ensure_personal_workspace(db, user)
+
+    value = (x_workspace_id or "").strip()
+    if not value:
+        member = personal_member
+    else:
+        try:
+            workspace_id = UUID(value)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="X-Workspace-Id must be a UUID.") from exc
+        found = workspaces.get_membership(db, user.id, workspace_id)
+        if found is None:
+            # Not a member: indistinguishable from a workspace that does not exist.
+            raise HTTPException(status_code=404, detail="Workspace not found")
+        member = found
+
     return RequestContext(user=user, workspace_id=member.workspace_id, role=member.role)
 
 
-Context = Annotated[RequestContext, Depends(get_request_context)]
+def require_permission(permission: Permission):
+    def dependency(
+        ctx: Annotated[RequestContext, Depends(get_request_context)],
+    ) -> RequestContext:
+        if not can(ctx.role, permission):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Your role ({ctx.role}) is not allowed to do this.",
+            )
+        return ctx
+
+    return dependency
+
+
+CanRead = Annotated[RequestContext, Depends(require_permission(Permission.READ))]
+CanEdit = Annotated[RequestContext, Depends(require_permission(Permission.EDIT_CONTENT))]
+CanReview = Annotated[RequestContext, Depends(require_permission(Permission.REVIEW_RIGHTS))]
+CanRequestRender = Annotated[
+    RequestContext, Depends(require_permission(Permission.REQUEST_RENDER))
+]

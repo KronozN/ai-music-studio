@@ -104,6 +104,7 @@ class EventRead(BaseModel):
     to_status: str
     actor: str
     comments: str | None
+    self_approved: bool = False
     created_at: UtcDatetime
 
 
@@ -117,6 +118,7 @@ class TrackDetail(TrackRead):
 class DecisionRequest(BaseModel):
     decision: Literal["APPROVED", "REJECTED"]
     comments: str | None = Field(default=None, max_length=2000)
+    self_approved: bool = False
 
     @model_validator(mode="after")
     def rejection_needs_reason(self) -> "DecisionRequest":

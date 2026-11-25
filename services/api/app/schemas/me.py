@@ -18,3 +18,4 @@ class WorkspaceInfo(BaseModel):
 class MeResponse(BaseModel):
     user: UserInfo
     workspace: WorkspaceInfo
+    permissions: list[str]

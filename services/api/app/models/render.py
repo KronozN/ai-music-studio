@@ -20,5 +20,6 @@ class RenderRequest(Base):
     status: Mapped[str] = mapped_column(String(20), default="QUEUED")
     manifest: Mapped[list] = mapped_column(JSONB)
     requested_by: Mapped[str] = mapped_column(String(120))
+    requested_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
