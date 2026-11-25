@@ -65,9 +65,16 @@ export default function TrackRightsPage() {
   const [evDesc, setEvDesc] = useState("");
   const [evRef, setEvRef] = useState("");
   const [comments, setComments] = useState("");
+  const [canReview, setCanReview] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    api
+      .me()
+      .then((me) => {
+        if (!cancelled) setCanReview(me.permissions.includes("REVIEW_RIGHTS"));
+      })
+      .catch(() => undefined);
     api
       .getTrack(id)
       .then((t) => {
@@ -75,7 +82,15 @@ export default function TrackRightsPage() {
         setTrack(t);
         setForm(toForm(t.rights));
       })
-      .catch((e: Error) => !cancelled && setProblem({ message: e.message, blockers: [] }));
+      .catch((e: Error) => {
+        if (!cancelled) {
+          setProblem(
+            e instanceof ApiError
+              ? { message: e.message, blockers: e.blockers }
+              : { message: "Unexpected error", blockers: [] },
+          );
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -287,15 +302,20 @@ export default function TrackRightsPage() {
           <textarea className={field} rows={2} value={comments}
             onChange={(e) => setComments(e.target.value)} />
           <div className="mt-3 flex gap-3">
-            <button className={primary} disabled={busy || status !== "PENDING_REVIEW"}
+            <button className={primary} disabled={busy || status !== "PENDING_REVIEW" || !canReview}
               onClick={() => decide("APPROVED")}>
               Approve
             </button>
             <button className={secondary}
-              disabled={busy || status !== "PENDING_REVIEW" || !comments.trim()}
+              disabled={busy || status !== "PENDING_REVIEW" || !comments.trim() || !canReview}
               onClick={() => decide("REJECTED")}>
               Reject
             </button>
+            {!canReview && (
+              <p className="mt-2 text-xs text-neutral-500">
+                Your role cannot approve or reject rights.
+              </p>
+            )}
           </div>
         </div>
       </section>
@@ -308,7 +328,8 @@ export default function TrackRightsPage() {
               <span className="text-neutral-500">{new Date(e.created_at).toLocaleString()}</span>
               {" · "}<strong>{e.event.replace(/_/g, " ")}</strong>
               {e.from_status !== e.to_status && ` (${e.from_status ?? "–"} → ${e.to_status})`}
-              {" · "}{e.actor}
+              {" · "}
+              {e.actor}{e.self_approved && <span className="text-amber-300"> · self-approved</span>}
               {e.comments && <span className="text-neutral-400"> — {e.comments}</span>}
             </li>
           ))}

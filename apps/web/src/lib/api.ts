@@ -85,6 +85,7 @@ export type RightsEvent = {
   to_status: string;
   actor: string;
   comments: string | null;
+  self_approved: boolean;
   created_at: string;
 };
 export type TrackDetail = TrackSummary & {
@@ -107,7 +108,13 @@ export type RenderRequest = {
   playlist_id: string;
   render_type: "PREVIEW" | "FINAL";
   status: string;
-  manifest: { track_id: string; title: string; position: number; approval_event_id: number | null }[];
+  manifest: {
+    track_id: string;
+    title: string;
+    position: number;
+    approval_event_id: number | null;
+    self_approved: boolean;
+  }[];
   requested_by: string;
   created_at: string;
 };
@@ -115,6 +122,7 @@ export type RenderRequest = {
 export type Me = {
   user: { id: string; email: string | null };
   workspace: { id: string; name: string; role: string };
+  permissions: string[];
 };
 
 

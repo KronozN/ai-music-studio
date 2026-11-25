@@ -78,6 +78,7 @@ class RightsEvidence(Base):
     description: Mapped[str] = mapped_column(String(500))
     reference: Mapped[str] = mapped_column(String(2000))
     added_by: Mapped[str] = mapped_column(String(120))
+    added_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
 
@@ -93,6 +94,9 @@ class RightsEvent(Base):
     from_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     to_status: Mapped[str] = mapped_column(String(20))
     actor: Mapped[str] = mapped_column(String(120))
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     comments: Mapped[str | None] = mapped_column(Text, nullable=True)
+    self_approved: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+   

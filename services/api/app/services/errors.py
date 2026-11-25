@@ -5,3 +5,11 @@ class Conflict(Exception):
         super().__init__(message)
         self.message = message
         self.blockers = blockers or []
+
+
+class PermissionDenied(Exception):
+    """The caller is known but a business rule forbids this action (HTTP 403)."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message

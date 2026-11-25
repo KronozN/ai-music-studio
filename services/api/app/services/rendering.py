@@ -5,6 +5,7 @@ from ams_core.rights_rules import unmet_requirements
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.security import AuthUser
 from app.models import Playlist, PlaylistTrack, RenderRequest, Track
 from app.schemas import Blocker
 from app.services.errors import Conflict
@@ -111,7 +112,7 @@ def render_blockers(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[
 
 
 def create_render_request(
-    db: Session, playlist: Playlist, render_type: RenderType, actor: str
+    db: Session, playlist: Playlist, render_type: RenderType, actor: AuthUser
 ) -> RenderRequest:
     blockers = render_blockers(db, playlist.workspace_id, playlist.id)
     if blockers:
@@ -119,13 +120,15 @@ def create_render_request(
 
     manifest = []
     for link, track in list_items(db, playlist.workspace_id, playlist.id):
-        approvals = [e.id for e in track.events if e.event == "APPROVED"]
+        approvals = [e for e in track.events if e.event == "APPROVED"]
+        last = approvals[-1] if approvals else None
         manifest.append(
             {
                 "track_id": str(track.id),
                 "title": track.title,
                 "position": link.position,
-                "approval_event_id": approvals[-1] if approvals else None,
+                "approval_event_id": last.id if last else None,
+                "self_approved": bool(last.self_approved) if last else False,
             }
         )
 
@@ -135,7 +138,8 @@ def create_render_request(
         render_type=render_type.value,
         status="QUEUED",
         manifest=manifest,
-        requested_by=actor,
+        requested_by=actor.label,
+        requested_by_id=actor.id,
     )
     db.add(request)
     db.commit()

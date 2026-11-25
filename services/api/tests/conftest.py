@@ -136,3 +136,26 @@ def make_client(client, make_token):
         return TestClient(app, headers={"Authorization": f"Bearer {token}"})
 
     return _make
+
+@pytest.fixture
+def add_member(client, engine, make_token):
+    """Add a user to the default user's workspace with a role. Returns a client for them."""
+
+    def _add(role: str) -> TestClient:
+        workspace_id = client.get("/api/v1/me").json()["workspace"]["id"]
+        user_id = str(uuid.uuid4())
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "insert into workspace_members (workspace_id, user_id, role) "
+                    "values (:workspace, :user, :role)"
+                ),
+                {"workspace": workspace_id, "user": user_id, "role": role},
+            )
+        token = make_token(sub=user_id, email=f"{role.lower()}@example.com")
+        return TestClient(
+            app,
+            headers={"Authorization": f"Bearer {token}", "X-Workspace-Id": workspace_id},
+        )
+
+    return _add
