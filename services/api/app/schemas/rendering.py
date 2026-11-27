@@ -1,4 +1,3 @@
-from typing import Any
 from uuid import UUID
 
 from ams_core.enums import RenderType
@@ -33,14 +32,22 @@ class RenderReadiness(BaseModel):
 class RenderRequestCreate(BaseModel):
     render_type: RenderType = RenderType.PREVIEW
 
+class ManifestItem(BaseModel):
+    """One track as it was approved when the render was requested."""
 
+    track_id: UUID
+    title: str
+    position: int
+    approval_event_id: int | None = None
+    self_approved: bool = False  # default covers requests created before Step 1.6
+    
 class RenderRequestRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     playlist_id: UUID
-    render_type: str
+    render_type: RenderType
     status: str
-    manifest: list[dict[str, Any]]
+    manifest: list[ManifestItem]
     requested_by: str
     created_at: UtcDatetime

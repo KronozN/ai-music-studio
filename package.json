@@ -15,7 +15,8 @@
     "infra:reset": "docker compose -f infrastructure/docker/docker-compose.dev.yml down -v",
     "dev:api": "uv run --directory services/api uvicorn app.main:app --reload --port 8000",
     "dev:all": "pnpm infra:up && concurrently -n web,api -c cyan,magenta \"pnpm dev\" \"pnpm dev:api\"",
-    "db:migrate": "uv run --directory services/api python -m app.tools.migrate"
+    "db:migrate": "uv run --directory services/api python -m app.tools.migrate",
+    "types:generate": "uv run --directory services/api python -m app.tools.export_openapi && pnpm --filter @ai-music-studio/shared-types generate"
   },
   "keywords": [],
   "author": "",
