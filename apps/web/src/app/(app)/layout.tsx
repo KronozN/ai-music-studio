@@ -1,7 +1,10 @@
 import { AppShell } from "@/components/app-shell";
-
-export const instant = false;
+import { Providers } from "@/components/providers";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  return (
+    <Providers>
+      <AppShell>{children}</AppShell>
+    </Providers>
+  );
 }
