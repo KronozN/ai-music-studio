@@ -3,3 +3,5 @@ Ruling: treated "native" as approval of the plan and items A-E, since no changes
 Ruling: used branch feat/phase1-frontend-data-layer instead of a git worktree, since the repo is local and main is untouched - no cost
 Task 0: complete (commit 325b795, typecheck passed)
 Task 1: complete (commit 83b072b, tests: pnpm test:web → 2 passed)
+Task 2: complete (commit a7a7536, tests: pnpm test:web → 3 files passed)
+Task 2: Ruling: the 15 s timer also covers reading the response body - a stalled body would otherwise hang the page - cost if wrong: a slow but healthy download is cut at 15 s
