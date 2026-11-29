@@ -1,0 +1,4 @@
+Plan: docs/superpowers/plans/2026-11-29-step-1-8-frontend-data-layer.md
+Ruling: treated "native" as approval of the plan and items A-E, since no changes were listed - cost if wrong: revert the Task 2 and Task 4 commits
+Ruling: used branch feat/phase1-frontend-data-layer instead of a git worktree, since the repo is local and main is untouched - no cost
+Task 0: complete (commit 325b795, typecheck passed)
