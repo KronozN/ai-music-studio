@@ -5,13 +5,15 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 export class ApiError extends Error {
-  status: number;
+  status: number; // 0 means the API could not be reached, or the request timed out
   blockers: string[];
-  constructor(message: string, status: number, blockers: string[] = []) {
+  retryAfterMs?: number;
+  constructor(message: string, status: number, blockers: string[] = [], retryAfterMs?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.blockers = blockers;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -44,39 +46,71 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(await authHeaders()),
-      ...init?.headers,
-    },
-    cache: "no-store",
-  });
-  } catch {
-    throw new ApiError("Request failed", 500, []);
-  }
+const REQUEST_TIMEOUT_MS = 15_000;
 
-  if (!res.ok) {
-    let message = `Request failed (${res.status})`;
-    let blockers: string[] = [];
+const unreachableError = () =>
+  new ApiError(`Cannot reach the API at ${API_URL}. Check that it is running.`, 0);
+const timeoutError = () => new ApiError("The API took too long to respond (timed out).", 0);
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+
+  try {
+    let res: Response;
     try {
-      const body = await res.json();
-      if (typeof body.detail === "string") {
-        message = body.detail;
-      } else if (Array.isArray(body.detail)) {
-        message = body.detail.map((d: { msg: string }) => d.msg).join("; ");
-      }
-      if (Array.isArray(body.blockers)) blockers = body.blockers;
+      res = await fetch(`${API_URL}${path}`, {
+        ...init,
+        headers: {
+          "Content-Type": "application/json",
+          ...(await authHeaders()),
+          ...init?.headers,
+        },
+        cache: "no-store",
+        signal: controller.signal,
+      });
     } catch {
-      /* keep the defaults */
+      throw timedOut ? timeoutError() : unreachableError();
     }
-    throw new ApiError(message, res.status, blockers);
+
+    if (!res.ok) {
+      let message = `Request failed (${res.status})`;
+      let blockers: string[] = [];
+      try {
+        const body = await res.json();
+        if (typeof body.detail === "string") {
+          message = body.detail;
+        } else if (Array.isArray(body.detail)) {
+          message = body.detail.map((d: { msg: string }) => d.msg).join("; ");
+        }
+        if (Array.isArray(body.blockers)) blockers = body.blockers;
+      } catch {
+        /* keep the defaults */
+      }
+      throw new ApiError(message, res.status, blockers, parseRetryAfter(res.headers.get("Retry-After")));
+    }
+
+    try {
+      return (await res.json()) as T;
+    } catch (error) {
+      if (timedOut) throw timeoutError(); // the timer also covers reading the body
+      throw error;
+    }
+  } finally {
+    clearTimeout(timer);
   }
-  return res.json() as Promise<T>;
 }
 
 const json = (method: string, body?: unknown): RequestInit => ({
