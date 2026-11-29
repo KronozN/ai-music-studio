@@ -19,6 +19,30 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
 
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: pip install uv
+      - run: corepack enable
+      - run: uv sync
+        working-directory: services/api
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm types:generate
+      - name: Fail if the generated API types are out of date
+        run: |
+          if [ -n "$(git status --porcelain -- packages/shared-types)" ]; then
+            echo "Generated API types are out of date. Run 'pnpm types:generate' and commit the result."
+            git --no-pager diff -- packages/shared-types | head -80
+            exit 1
+          fi
+          
   api:
     runs-on: ubuntu-latest
     steps:

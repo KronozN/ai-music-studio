@@ -7,6 +7,7 @@ from pydantic import BaseModel
 class UserInfo(BaseModel):
     id: UUID
     email: str | None
+   
 
 
 class WorkspaceInfo(BaseModel):

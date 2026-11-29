@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import type { components } from "@ai-music-studio/shared-types";
 
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
@@ -14,116 +15,27 @@ export class ApiError extends Error {
   }
 }
 
-export type Playlist = {
-  id: string;
-  name: string;
-  description: string | null;
-  genres: string[];
-  target_duration_minutes: number;
-  mood: string | null;
-  status: string;
-  created_at: string;
-};
-export type PlaylistCreate = {
-  name: string;
-  description?: string | null;
-  genres: string[];
-  target_duration_minutes: number;
-  mood?: string | null;
-};
+type Schemas = components["schemas"];
 
-export type SourceType = "AI_GENERATED" | "PUBLIC_DOMAIN" | "LICENSED";
-export type RightsStatus = "PENDING" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
-export type RightsBasis =
-  | "UNKNOWN" | "PUBLIC_DOMAIN" | "LICENSED" | "OWNED" | "PROVIDER_TERMS";
-export type EvidenceKind =
-  | "LICENCE_DOCUMENT" | "PROVIDER_TERMS_SNAPSHOT" | "PURCHASE_RECEIPT"
-  | "SOURCE_PAGE" | "CORRESPONDENCE" | "OTHER";
-
-export type TrackSummary = {
-  id: string;
-  title: string;
-  source_type: SourceType;
-  artist_or_provider: string | null;
-  source_url: string | null;
-  duration_seconds: number | null;
-  rights_status: RightsStatus;
-  effective_rights_status: string;
-  created_at: string;
-};
-export type TrackCreate = {
-  title: string;
-  source_type: SourceType;
-  artist_or_provider?: string | null;
-  source_url?: string | null;
-  duration_seconds?: number | null;
-};
-export type Rights = {
-  composition_basis: RightsBasis;
-  recording_basis: RightsBasis;
-  commercial_use_allowed: boolean | null;
-  youtube_use_allowed: boolean | null;
-  attribution_required: boolean;
-  attribution_text: string | null;
-  licence_terms_ref: string | null;
-  licence_expires_on: string | null;
-  updated_at: string;
-};
-export type RightsUpdate = Omit<Rights, "updated_at">;
-export type Evidence = {
-  id: number;
-  kind: EvidenceKind;
-  description: string;
-  reference: string;
-  added_by: string;
-  created_at: string;
-};
-export type RightsEvent = {
-  id: number;
-  event: string;
-  from_status: string | null;
-  to_status: string;
-  actor: string;
-  comments: string | null;
-  self_approved: boolean;
-  created_at: string;
-};
-export type TrackDetail = TrackSummary & {
-  rights: Rights;
-  evidence: Evidence[];
-  events: RightsEvent[];
-  unmet_requirements: string[];
-};
-
-export type PlaylistTrack = { position: number; track: TrackSummary };
-export type Blocker = {
-  track_id: string | null;
-  title: string | null;
-  position: number | null;
-  reason: string;
-};
-export type Readiness = { playlist_id: string; ready: boolean; blockers: Blocker[] };
-export type RenderRequest = {
-  id: string;
-  playlist_id: string;
-  render_type: "PREVIEW" | "FINAL";
-  status: string;
-  manifest: {
-    track_id: string;
-    title: string;
-    position: number;
-    approval_event_id: number | null;
-    self_approved: boolean;
-  }[];
-  requested_by: string;
-  created_at: string;
-};
-
-export type Me = {
-  user: { id: string; email: string | null };
-  workspace: { id: string; name: string; role: string };
-  permissions: string[];
-};
+// The names below are the ones the pages already import. Only their source changed.
+export type Playlist = Schemas["PlaylistRead"];
+export type PlaylistCreate = Schemas["PlaylistCreate"];
+export type SourceType = Schemas["SourceType"];
+export type RightsStatus = Schemas["RightsStatus"];
+export type RightsBasis = Schemas["RightsBasis"];
+export type EvidenceKind = Schemas["EvidenceKind"];
+export type TrackSummary = Schemas["TrackRead"];
+export type TrackCreate = Schemas["TrackCreate"];
+export type Rights = Schemas["RightsRead"];
+export type RightsUpdate = Schemas["RightsUpdate"];
+export type Evidence = Schemas["EvidenceRead"];
+export type RightsEvent = Schemas["EventRead"];
+export type TrackDetail = Schemas["TrackDetail"];
+export type PlaylistTrack = Schemas["PlaylistTrackRead"];
+export type Blocker = Schemas["Blocker"];
+export type Readiness = Schemas["RenderReadiness"];
+export type RenderRequest = Schemas["RenderRequestRead"];
+export type Me = Schemas["MeResponse"];
 
 
 async function authHeaders(): Promise<Record<string, string>> {
