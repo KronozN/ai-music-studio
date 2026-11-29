@@ -1042,3 +1042,11 @@ track-level provenance and rights records
 The project should prioritise reliable rights management, reproducible
 media production, and human-controlled publishing before expanding to
 multiple channels or fully automated operation.
+
+## API types
+
+The frontend's types are generated from the API. After changing a schema in `services/api/app/schemas`, run:
+
+    pnpm types:generate
+
+and commit `packages/shared-types`. CI fails if they are out of date.
