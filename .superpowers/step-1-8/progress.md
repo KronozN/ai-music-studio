@@ -7,3 +7,4 @@ Task 2: complete (commit a7a7536, tests: pnpm test:web → 3 files passed)
 Task 2: Ruling: the 15 s timer also covers reading the response body - a stalled body would otherwise hang the page - cost if wrong: a slow but healthy download is cut at 15 s
 Task 3: complete (commit 88589cd, tests: pnpm test:web → 4 files passed)
 Task 3: Ruling: plain window check for server detection instead of TanStack's helper, since the helper's name changed between releases - cost: none
+Task 4: complete (commit 926c055, tests: pnpm test:web → 5 files passed)
