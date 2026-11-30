@@ -11,3 +11,4 @@ Task 4: complete (commit 926c055, tests: pnpm test:web → 5 files passed)
 Task 5: complete (commit f30fe49, tests: pnpm test:web → 9 files passed)
 Task 5: Ruling: added page tests that pin the old page's behaviour first, to cover Review Focus 2 (expired session) - cost: one extra test file
 Task 5: Ruling: kept a native select for duration instead of the shadcn Select, since the extra dependency buys nothing yet - cost: none
+Fix-up: root causes: hooks test misnamed hooks.tes.tsx so its 6 tests never ran (Task 3 was marked complete without them); lint rule react-hooks/refs rejected the ref read inside handleSubmit - moved the guard into the onSubmit event handler
