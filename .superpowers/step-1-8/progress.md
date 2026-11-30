@@ -8,3 +8,6 @@ Task 2: Ruling: the 15 s timer also covers reading the response body - a stalled
 Task 3: complete (commit 88589cd, tests: pnpm test:web → 4 files passed)
 Task 3: Ruling: plain window check for server detection instead of TanStack's helper, since the helper's name changed between releases - cost: none
 Task 4: complete (commit 926c055, tests: pnpm test:web → 5 files passed)
+Task 5: complete (commit f30fe49, tests: pnpm test:web → 9 files passed)
+Task 5: Ruling: added page tests that pin the old page's behaviour first, to cover Review Focus 2 (expired session) - cost: one extra test file
+Task 5: Ruling: kept a native select for duration instead of the shadcn Select, since the extra dependency buys nothing yet - cost: none
