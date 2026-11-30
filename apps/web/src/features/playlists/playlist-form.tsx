@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef } from "react";
+import { useRef, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -26,21 +26,29 @@ export function PlaylistForm() {
     defaultValues: { name: "", genres: "Lo-fi, Ambient", durationMinutes: "45" },
   });
 
-  const onSubmit = (values: PlaylistFormValues) => {
+    const submit = handleSubmit(async (values) => {
+    try {
+      await create.mutateAsync(toPlaylistCreate(values));
+      reset({ name: "", genres: values.genres, durationMinutes: values.durationMinutes });
+    } catch {
+      // The failure is shown from create.error below.
+    }
+  });
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     // A second click before the first request returns must not create a duplicate.
-    if (inFlight.current) return;
+    if (inFlight.current) {
+      event.preventDefault();
+      return;
+    }
     inFlight.current = true;
-    create.mutate(toPlaylistCreate(values), {
-      onSuccess: () =>
-        reset({ name: "", genres: values.genres, durationMinutes: values.durationMinutes }),
-      onSettled: () => {
-        inFlight.current = false;
-      },
+    void submit(event).finally(() => {
+      inFlight.current = false;
     });
   };
 
   return (
-    <form onSubmit={(e) => handleSubmit(onSubmit)(e)} noValidate className="mt-6 space-y-3">
+    <form onSubmit={onSubmit} noValidate className="mt-6 space-y-3">
       <div>
         <Label htmlFor="playlist-name" className="sr-only">
           Playlist name
