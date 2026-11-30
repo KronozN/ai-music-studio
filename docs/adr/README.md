@@ -21,3 +21,4 @@ One file per decision. Change a decision by adding a new ADR that supersedes the
 | [0015](0015-tenant-isolation.md) | Tenant isolation in three layers | Accepted |
 | [0016](0016-roles-and-verified-actors.md) | Roles, verified actors and separation of duties | Accepted |
 | [0017](0017-generated-api-types.md) | Frontend API types are generated from the backend | Accepted |
+| [0018](0018-frontend-data-layer.md) | Frontend data layer | Accepted |

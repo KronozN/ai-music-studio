@@ -1050,3 +1050,7 @@ The frontend's types are generated from the API. After changing a schema in `ser
     pnpm types:generate
 
 and commit `packages/shared-types`. CI fails if they are out of date.
+
+## Frontend patterns
+
+Fetch data with the hooks in `apps/web/src/lib/query/hooks.ts`. Build forms with React Hook Form and a Zod schema in `apps/web/src/features/`. Run the frontend tests with `pnpm test:web`.
