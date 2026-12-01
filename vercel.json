@@ -4,7 +4,6 @@
     "app": {
       "root": ".",
       "runtime": "python",
-      "pythonVersion": "3.11",
       "entrypoint": "services/api/app/main.py"
     },
     "web": {
