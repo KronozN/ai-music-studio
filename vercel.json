@@ -1,27 +1,24 @@
+
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "app": {
-      "root": ".",
-      "runtime": "python",
-      "entrypoint": "services/api/app/main.py"
-    },
     "web": {
       "root": "apps/web",
-      "entrypoint": "apps/web/next.config.ts",
-      "routePrefix": "/",
       "framework": "nextjs"
     },
     "api": {
       "root": "services/api",
-      "framework": "fastapi"
-    },
-    "core": {
-      "root": "services/core",
-      "runtime": "python"
+      "framework": "fastapi",
+      "entrypoint": "app.main:app"
     }
   },
   "rewrites": [
+    {
+      "source": "/api",
+      "destination": {
+        "service": "api"
+      }
+    },
     {
       "source": "/api/(.*)",
       "destination": {
@@ -31,7 +28,7 @@
     {
       "source": "/(.*)",
       "destination": {
-        "service": "app"
+        "service": "web"
       }
     }
   ]
