@@ -1,0 +1,11 @@
+Metadata-Version: 2.4
+Name: api
+Version: 0.1.0
+Requires-Python: >=3.11
+Requires-Dist: fastapi>=0.165.0
+Requires-Dist: pydantic-settings>=2.16.3
+Requires-Dist: sqlalchemy>=2.1.9
+Requires-Dist: uvicorn[standard]>=0.54.0
+Requires-Dist: ams-core>=0.1.0
+Requires-Dist: psycopg[binary]>=3.3.9
+Requires-Dist: pyjwt[crypto]>=2.15
