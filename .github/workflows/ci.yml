@@ -58,9 +58,7 @@ jobs:
         run: |
           uv run ruff check \
             --config ./pyproject.toml \
-            --force-exclude \
-            .
-        working-directory: services/api
+             working-directory: services/api
       - run: uv run pytest -q
         working-directory: services/api
       - run: uv run pytest ../core/tests -q
