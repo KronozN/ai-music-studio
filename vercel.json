@@ -8,6 +8,8 @@
     },
     "web": {
       "root": "apps/web",
+      "entrypoint": "apps/web/next.config.ts",
+      "routePrefix": "/",
       "framework": "nextjs"
     },
     "api": {
