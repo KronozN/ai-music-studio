@@ -15,14 +15,10 @@ from zlib import adler32
 
 from vercel_runtime._vendor.markupsafe import escape
 
-from ._internal import _DictAccessorProperty
-from ._internal import _missing
-from ._internal import _TAccessorValue
+from ._internal import _DictAccessorProperty, _missing, _TAccessorValue
 from .datastructures import Headers
-from .exceptions import NotFound
-from .exceptions import RequestedRangeNotSatisfiable
-from .security import _windows_device_files
-from .security import safe_join
+from .exceptions import NotFound, RequestedRangeNotSatisfiable
+from .security import _windows_device_files, safe_join
 from .wsgi import wrap_file
 
 if t.TYPE_CHECKING:
@@ -317,7 +313,7 @@ def send_file(
     download_name: str | None = None,
     conditional: bool = True,
     etag: bool | str = True,
-    last_modified: datetime | int | float | None = None,
+    last_modified: datetime | float | None = None,
     max_age: None | (int | t.Callable[[str | None], int | None]) = None,
     use_x_sendfile: bool = False,
     response_class: type[Response] | None = None,
@@ -409,7 +405,7 @@ def send_file(
     if isinstance(path_or_file, (os.PathLike, str)) or hasattr(
         path_or_file, "__fspath__"
     ):
-        path_or_file = t.cast("t.Union[os.PathLike[str], str]", path_or_file)
+        path_or_file = t.cast("os.PathLike[str] | str", path_or_file)
 
         # Flask will pass app.root_path, allowing its send_file wrapper
         # to not have to deal with paths.

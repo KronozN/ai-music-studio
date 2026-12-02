@@ -162,8 +162,8 @@ def _build_uvicorn_log_config(
 
 def _patch_fastapi_cli_log_config() -> None:
     try:
-        import fastapi_cli.cli as _fcli_cli  # type: ignore[import-not-found]  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
-        import fastapi_cli.utils.cli as _fcli  # type: ignore[import-not-found]  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
+        import fastapi_cli.cli as _fcli_cli  # type: ignore[import-not-found]  # pyright: ignore[reportMissingImports]
+        import fastapi_cli.utils.cli as _fcli  # type: ignore[import-not-found]  # pyright: ignore[reportMissingImports]
 
         orig_get_config = cast(
             "Callable[[], dict[str, Any]]",
@@ -206,14 +206,14 @@ PUBLIC_DIR = "public"
 def _build_static_asgi_app() -> ASGI | None:
     static_files_cls: type[Any] | None = None
     try:
-        from fastapi.staticfiles import (  # type: ignore[import-not-found]  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
+        from fastapi.staticfiles import (  # type: ignore[import-not-found]  # pyright: ignore[reportMissingImports]
             StaticFiles,  # pyright: ignore[reportUnknownVariableType]
         )
 
         static_files_cls = StaticFiles  # pyright: ignore[reportUnknownVariableType]
     except Exception:
         try:
-            from starlette.staticfiles import (  # type: ignore[import-not-found]  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
+            from starlette.staticfiles import (  # type: ignore[import-not-found]  # pyright: ignore[reportMissingImports]
                 StaticFiles,  # pyright: ignore[reportUnknownVariableType]
             )
 
@@ -503,7 +503,7 @@ def _start_asgi(host: str, port: int) -> None:
     # cron/worker go straight to uvicorn.
     if not is_cron_service() and not is_worker_service():
         try:
-            from fastapi_cli.cli import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
+            from fastapi_cli.cli import (  # pyright: ignore[reportMissingImports]
                 dev as fastapi_dev,  # pyright: ignore[reportUnknownVariableType]
             )
 
@@ -531,13 +531,13 @@ def _start_asgi(host: str, port: int) -> None:
 
 def create_trio_asgi_app() -> ASGI:
     # Imported here because trio comes from the application's dependencies.
-    from vercel_runtime import trio_guest  # noqa: PLC0415
+    from vercel_runtime import trio_guest
 
     return trio_guest.TrioGuestASGI(asgi_app)
 
 
 def _setup_apps() -> None:
-    global _asgi_user_app, _wsgi_user_app  # noqa: PLW0603
+    global _asgi_user_app, _wsgi_user_app
 
     module_name = os.environ["VERCEL_DEV_MODULE_NAME"]
     entry_abs = os.environ["VERCEL_DEV_ENTRY_ABS"]
@@ -590,7 +590,7 @@ def _wrap_django_static(app: WSGIApplication) -> WSGIApplication:
     # STATIC_URL are served from source directories via Django's staticfiles
     # finders, without needing collectstatic to have been run.
     try:
-        from django.conf import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
+        from django.conf import (  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
             settings as django_settings,  # pyright: ignore[reportUnknownVariableType, reportMissingTypeStubs]
         )
 
@@ -598,7 +598,7 @@ def _wrap_django_static(app: WSGIApplication) -> WSGIApplication:
         if "django.contrib.staticfiles" not in installed:
             return app
 
-        from django.contrib.staticfiles.handlers import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
+        from django.contrib.staticfiles.handlers import (  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
             StaticFilesHandler,  # pyright: ignore[reportUnknownVariableType]
         )
 
@@ -620,15 +620,15 @@ def _handle_manifest(app: WSGIApplication) -> WSGIApplication | None:
     As a side effect, may override the staticfiles storage backend in Django
     settings so that {% static %} tags produce unhashed URLs.
     """
-    import os  # noqa: PLC0415
+    import os
 
-    from django import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
+    from django import (  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
         VERSION as DJANGO_VERSION,  # pyright: ignore[reportUnknownVariableType]
     )
-    from django.conf import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
+    from django.conf import (  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
         settings as django_settings,  # pyright: ignore[reportUnknownVariableType, reportMissingTypeStubs]
     )
-    from django.utils.module_loading import (  # noqa: PLC0415  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
+    from django.utils.module_loading import (  # pyright: ignore[reportMissingImports, reportMissingTypeStubs]
         import_string,  # pyright: ignore[reportUnknownVariableType]
     )
 

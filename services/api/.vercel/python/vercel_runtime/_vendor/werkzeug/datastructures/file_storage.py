@@ -5,8 +5,7 @@ import mimetypes
 import os
 import typing as t
 from io import BytesIO
-from os import fsdecode
-from os import fspath
+from os import fsdecode, fspath
 
 from .._internal import _plain_int
 from .headers import Headers
@@ -206,4 +205,4 @@ class FileMultiDict(MultiDict[str, FileStorage]):
 
 
 # circular dependencies
-from .. import http  # noqa: E402
+from .. import http

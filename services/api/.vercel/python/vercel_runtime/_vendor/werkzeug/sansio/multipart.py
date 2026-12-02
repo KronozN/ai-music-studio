@@ -3,8 +3,7 @@ from __future__ import annotations
 import re
 import typing as t
 from dataclasses import dataclass
-from enum import auto
-from enum import Enum
+from enum import Enum, auto
 
 from ..datastructures import Headers
 from ..exceptions import RequestEntityTooLarge
@@ -172,7 +171,7 @@ class MultipartDecoder:
                 if "content-disposition" not in headers:
                     raise ValueError("Missing Content-Disposition header")
 
-                disposition, extra = parse_options_header(
+                _disposition, extra = parse_options_header(
                     headers["content-disposition"]
                 )
                 name = t.cast(str, extra.get("name"))

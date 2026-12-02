@@ -6,19 +6,20 @@ import re
 import sys
 import typing as t
 from functools import update_wrapper
-from types import ModuleType
-from types import TracebackType
+from types import ModuleType, TracebackType
 
-from ._compat import _default_text_stderr
-from ._compat import _default_text_stdout
-from ._compat import _find_binary_writer
-from ._compat import auto_wrap_for_ansi
-from ._compat import binary_streams
-from ._compat import open_stream
-from ._compat import should_strip_ansi
-from ._compat import strip_ansi
-from ._compat import text_streams
-from ._compat import WIN
+from ._compat import (
+    WIN,
+    _default_text_stderr,
+    _default_text_stdout,
+    _find_binary_writer,
+    auto_wrap_for_ansi,
+    binary_streams,
+    open_stream,
+    should_strip_ansi,
+    strip_ansi,
+    text_streams,
+)
 from .globals import resolve_color_default
 
 if t.TYPE_CHECKING:
@@ -178,7 +179,7 @@ class LazyFile:
         if self.should_close:
             self.close()
 
-    def __enter__(self) -> LazyFile:
+    def __enter__(self) -> t.Self:
         return self
 
     def __exit__(
@@ -201,7 +202,7 @@ class KeepOpenFile:
     def __getattr__(self, name: str) -> t.Any:
         return getattr(self._file, name)
 
-    def __enter__(self) -> KeepOpenFile:
+    def __enter__(self) -> t.Self:
         return self
 
     def __exit__(

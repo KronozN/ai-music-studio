@@ -95,9 +95,8 @@ def get_host(
     elif scheme in {"https", "wss"} and host.endswith(":443"):
         host = host[:-4]
 
-    if trusted_hosts is not None:
-        if not host_is_trusted(host, trusted_hosts):
-            raise SecurityError(f"Host {host!r} is not trusted.")
+    if trusted_hosts is not None and not host_is_trusted(host, trusted_hosts):
+        raise SecurityError(f"Host {host!r} is not trusted.")
 
     return host
 

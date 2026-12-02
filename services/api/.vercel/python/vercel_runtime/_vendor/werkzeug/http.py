@@ -4,21 +4,14 @@ import email.utils
 import re
 import typing as t
 import warnings
-from datetime import date
-from datetime import datetime
-from datetime import time
-from datetime import timedelta
-from datetime import timezone
+from datetime import UTC, date, datetime, time, timedelta
 from enum import Enum
 from hashlib import sha1
-from time import mktime
-from time import struct_time
-from urllib.parse import quote
-from urllib.parse import unquote
+from time import mktime, struct_time
+from urllib.parse import quote, unquote
 from urllib.request import parse_http_list as _parse_list_header
 
-from ._internal import _dt_as_utc
-from ._internal import _plain_int
+from ._internal import _dt_as_utc, _plain_int
 
 if t.TYPE_CHECKING:
     from _typeshed.wsgi import WSGIEnvironment
@@ -1005,13 +998,13 @@ def parse_date(value: str | None) -> datetime | None:
         return None
 
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
+        return dt.replace(tzinfo=UTC)
 
     return dt
 
 
 def http_date(
-    timestamp: datetime | date | int | float | struct_time | None = None,
+    timestamp: datetime | date | float | struct_time | None = None,
 ) -> str:
     """Format a datetime object or timestamp into an :rfc:`2822` date
     string.
@@ -1029,7 +1022,7 @@ def http_date(
     if isinstance(timestamp, date):
         if not isinstance(timestamp, datetime):
             # Assume plain date is midnight UTC.
-            timestamp = datetime.combine(timestamp, time(), tzinfo=timezone.utc)
+            timestamp = datetime.combine(timestamp, time(), tzinfo=UTC)
         else:
             # Ensure datetime is timezone-aware.
             timestamp = _dt_as_utc(timestamp)
@@ -1218,8 +1211,8 @@ def parse_cookie(
     return _sansio_http.parse_cookie(cookie=cookie, cls=cls)
 
 
-_cookie_no_quote_re = re.compile(r"[\w!#$%&'()*+\-./:<=>?@\[\]^`{|}~]*", re.A)
-_cookie_slash_re = re.compile(rb"[\x00-\x19\",;\\\x7f-\xff]", re.A)
+_cookie_no_quote_re = re.compile(r"[\w!#$%&'()*+\-./:<=>?@\[\]^`{|}~]*", re.ASCII)
+_cookie_slash_re = re.compile(rb"[\x00-\x19\",;\\\x7f-\xff]", re.ASCII)
 _cookie_slash_map = {b'"': b'\\"', b"\\": b"\\\\"}
 _cookie_slash_map.update(
     (v.to_bytes(1, "big"), b"\\%03o" % v)
@@ -1231,7 +1224,7 @@ def dump_cookie(
     key: str,
     value: str = "",
     max_age: timedelta | int | None = None,
-    expires: str | datetime | int | float | None = None,
+    expires: str | datetime | float | None = None,
     path: str | None = "/",
     domain: str | None = None,
     secure: bool = False,
@@ -1319,7 +1312,7 @@ def dump_cookie(
         if not isinstance(expires, str):
             expires = http_date(expires)
     elif max_age is not None and sync_expires:
-        expires = http_date(datetime.now(tz=timezone.utc).timestamp() + max_age)
+        expires = http_date(datetime.now(tz=UTC).timestamp() + max_age)
 
     if samesite is not None:
         samesite = samesite.title()
@@ -1401,5 +1394,5 @@ def is_byte_range_valid(
 
 
 # circular dependencies
-from . import datastructures as ds  # noqa: E402
-from .sansio import http as _sansio_http  # noqa: E402
+from . import datastructures as ds
+from .sansio import http as _sansio_http

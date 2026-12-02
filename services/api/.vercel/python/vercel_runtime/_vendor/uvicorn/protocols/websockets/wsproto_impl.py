@@ -6,11 +6,6 @@ from typing import Any, Literal, cast
 from urllib.parse import unquote
 
 from vercel_runtime._vendor import wsproto
-from vercel_runtime._vendor.wsproto import ConnectionType, events
-from vercel_runtime._vendor.wsproto.connection import ConnectionState
-from vercel_runtime._vendor.wsproto.extensions import Extension, PerMessageDeflate
-from vercel_runtime._vendor.wsproto.utilities import LocalProtocolError, RemoteProtocolError
-
 from vercel_runtime._vendor.uvicorn._types import (
     ASGI3Application,
     ASGISendEvent,
@@ -33,6 +28,10 @@ from vercel_runtime._vendor.uvicorn.protocols.utils import (
     is_ssl,
 )
 from vercel_runtime._vendor.uvicorn.server import ServerState
+from vercel_runtime._vendor.wsproto import ConnectionType, events
+from vercel_runtime._vendor.wsproto.connection import ConnectionState
+from vercel_runtime._vendor.wsproto.extensions import Extension, PerMessageDeflate
+from vercel_runtime._vendor.wsproto.utilities import LocalProtocolError, RemoteProtocolError
 
 
 class WSProtocol(asyncio.Protocol):
@@ -118,7 +117,7 @@ class WSProtocol(asyncio.Protocol):
             self.conn.receive_data(data)
         except RemoteProtocolError as err:
             # TODO: Remove `type: ignore` when wsproto fixes the type annotation.
-            self.transport.write(self.conn.send(err.event_hint))  # type: ignore[arg-type]  # noqa: E501
+            self.transport.write(self.conn.send(err.event_hint))  # type: ignore[arg-type]
             self.transport.close()
         else:
             self.handle_events()

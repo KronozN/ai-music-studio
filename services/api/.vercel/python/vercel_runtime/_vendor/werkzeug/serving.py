@@ -23,17 +23,13 @@ import socket
 import socketserver
 import sys
 import typing as t
+from datetime import UTC, timedelta
 from datetime import datetime as dt
-from datetime import timedelta
-from datetime import timezone
-from http.server import BaseHTTPRequestHandler
-from http.server import HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import unquote
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
-from ._internal import _log
-from ._internal import _wsgi_encoding_dance
+from ._internal import _log, _wsgi_encoding_dance
 from .exceptions import InternalServerError
 from .urls import uri_to_iri
 
@@ -49,7 +45,7 @@ except ImportError:
 
     class _SslDummy:
         def __getattr__(self, name: str) -> t.Any:
-            raise RuntimeError(  # noqa: B904
+            raise RuntimeError(
                 "SSL is unavailable because this Python runtime was not"
                 " compiled with SSL/TLS support."
             )
@@ -93,12 +89,11 @@ except AttributeError:
 LISTEN_QUEUE = 128
 
 _TSSLContextArg = t.Optional[
-    t.Union["ssl.SSLContext", tuple[str, t.Optional[str]], t.Literal["adhoc"]]
+    t.Union["ssl.SSLContext", tuple[str, str | None], t.Literal["adhoc"]]
 ]
 
 if t.TYPE_CHECKING:
-    from _typeshed.wsgi import WSGIApplication
-    from _typeshed.wsgi import WSGIEnvironment
+    from _typeshed.wsgi import WSGIApplication, WSGIEnvironment
     from cryptography.hazmat.primitives.asymmetric.rsa import (
         RSAPrivateKeyWithSerialization,
     )
@@ -408,7 +403,7 @@ class WSGIRequestHandler(BaseHTTPRequestHandler):
         """Handles a request ignoring dropped connections."""
         try:
             super().handle()
-        except (ConnectionError, socket.timeout) as e:
+        except (TimeoutError, ConnectionError) as e:
             self.connection_dropped(e)
         except Exception as e:
             if self.server.ssl_context is not None and is_ssl_error(e):
@@ -550,8 +545,8 @@ def generate_adhoc_ssl_pair(
         .issuer_name(subject)
         .public_key(pkey.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(dt.now(timezone.utc))
-        .not_valid_after(dt.now(timezone.utc) + timedelta(days=365))
+        .not_valid_before(dt.now(UTC))
+        .not_valid_after(dt.now(UTC) + timedelta(days=365))
         .add_extension(x509.ExtendedKeyUsage([x509.OID_SERVER_AUTH]), critical=False)
         .add_extension(
             x509.SubjectAlternativeName([x509.DNSName(cn), x509.DNSName(f"*.{cn}")]),

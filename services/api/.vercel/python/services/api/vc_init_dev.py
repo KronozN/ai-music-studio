@@ -11,7 +11,7 @@ os.environ.update(
     }
 )
 
-from vercel_runtime.dev import main  # noqa: E402
+from vercel_runtime.dev import main
 
 if __name__ == "__main__":
     main()

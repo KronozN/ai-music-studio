@@ -23,8 +23,19 @@ from vercel_runtime._vendor.uvicorn._types import (
 )
 from vercel_runtime._vendor.uvicorn.config import Config
 from vercel_runtime._vendor.uvicorn.logging import TRACE_LOG_LEVEL
-from vercel_runtime._vendor.uvicorn.protocols.http.flow_control import CLOSE_HEADER, HIGH_WATER_LIMIT, FlowControl, service_unavailable
-from vercel_runtime._vendor.uvicorn.protocols.utils import get_client_addr, get_local_addr, get_path_with_query_string, get_remote_addr, is_ssl
+from vercel_runtime._vendor.uvicorn.protocols.http.flow_control import (
+    CLOSE_HEADER,
+    HIGH_WATER_LIMIT,
+    FlowControl,
+    service_unavailable,
+)
+from vercel_runtime._vendor.uvicorn.protocols.utils import (
+    get_client_addr,
+    get_local_addr,
+    get_path_with_query_string,
+    get_remote_addr,
+    is_ssl,
+)
 from vercel_runtime._vendor.uvicorn.server import ServerState
 
 HEADER_RE = re.compile(b'[\x00-\x1f\x7f()<>@,;:[]={} \t\\"]')
@@ -152,14 +163,12 @@ class HttpToolsProtocol(asyncio.Protocol):
         return None  # pragma: full coverage
 
     def _should_upgrade_to_ws(self) -> bool:
-        if self.ws_protocol_class is None:
-            return False
-        return True
+        return self.ws_protocol_class is not None
 
     def _unsupported_upgrade_warning(self) -> None:
         self.logger.warning("Unsupported upgrade request.")
         if not self._should_upgrade_to_ws():
-            msg = "No supported WebSocket library detected. Please use \"pip install 'uvicorn[standard]'\", or install 'websockets' or 'wsproto' manually."  # noqa: E501
+            msg = "No supported WebSocket library detected. Please use \"pip install 'uvicorn[standard]'\", or install 'websockets' or 'wsproto' manually."
             self.logger.warning(msg)
 
     def _should_upgrade(self) -> bool:

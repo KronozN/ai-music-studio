@@ -1,5 +1,4 @@
 import pytest
-
 from ams_core.enums import WorkspaceRole
 from ams_core.permissions import Permission, can, permissions_for
 

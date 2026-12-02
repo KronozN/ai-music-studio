@@ -11,44 +11,29 @@ from itertools import chain
 from random import random
 from tempfile import TemporaryFile
 from time import time
-from urllib.parse import unquote
-from urllib.parse import urlsplit
-from urllib.parse import urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
-from ._internal import _get_environ
-from ._internal import _wsgi_decoding_dance
-from ._internal import _wsgi_encoding_dance
-from .datastructures import Authorization
-from .datastructures import CallbackDict
-from .datastructures import CombinedMultiDict
-from .datastructures import EnvironHeaders
-from .datastructures import FileMultiDict
-from .datastructures import Headers
-from .datastructures import MultiDict
-from .http import dump_cookie
-from .http import dump_options_header
-from .http import parse_cookie
-from .http import parse_date
-from .http import parse_options_header
-from .sansio.multipart import Data
-from .sansio.multipart import Epilogue
-from .sansio.multipart import Field
-from .sansio.multipart import File
-from .sansio.multipart import MultipartEncoder
-from .sansio.multipart import Preamble
-from .urls import _urlencode
-from .urls import iri_to_uri
-from .utils import cached_property
-from .utils import get_content_type
+from ._internal import _get_environ, _wsgi_decoding_dance, _wsgi_encoding_dance
+from .datastructures import (
+    Authorization,
+    CallbackDict,
+    CombinedMultiDict,
+    EnvironHeaders,
+    FileMultiDict,
+    Headers,
+    MultiDict,
+)
+from .http import dump_cookie, dump_options_header, parse_cookie, parse_date, parse_options_header
+from .sansio.multipart import Data, Epilogue, Field, File, MultipartEncoder, Preamble
+from .urls import _urlencode, iri_to_uri
+from .utils import cached_property, get_content_type
 from .wrappers.request import Request
 from .wrappers.response import Response
-from .wsgi import ClosingIterator
-from .wsgi import get_current_url
+from .wsgi import ClosingIterator, get_current_url
 
 if t.TYPE_CHECKING:
     import typing_extensions as te
-    from _typeshed.wsgi import WSGIApplication
-    from _typeshed.wsgi import WSGIEnvironment
+    from _typeshed.wsgi import WSGIApplication, WSGIEnvironment
 
 
 def stream_encode_multipart(
@@ -150,7 +135,7 @@ def encode_multipart(
     .. versionchanged:: 3.0
         The ``charset`` parameter was removed.
     """
-    stream, length, boundary = stream_encode_multipart(
+    stream, _length, boundary = stream_encode_multipart(
         values, use_tempfile=False, boundary=boundary
     )
     return boundary, stream.read()
@@ -1000,7 +985,7 @@ class Client:
 
         :meta private:
         """
-        scheme, netloc, path, qs, anchor = urlsplit(response.location)
+        scheme, netloc, path, qs, _anchor = urlsplit(response.location)
         builder = EnvironBuilder.from_environ(
             response.request.environ, path=path, query_string=qs
         )
@@ -1148,13 +1133,12 @@ class Client:
             response.history = tuple(history)
             history.append(response)
             response = self.resolve_redirect(response, buffered=buffered)
-        else:
-            # This is the final request after redirects.
-            response.history = tuple(history)
-            # Close the input stream when closing the response, in case
-            # the input is an open temporary file.
-            response.call_on_close(request.input_stream.close)
-            return response
+        # This is the final request after redirects.
+        response.history = tuple(history)
+        # Close the input stream when closing the response, in case
+        # the input is an open temporary file.
+        response.call_on_close(request.input_stream.close)
+        return response
 
     def get(self, *args: t.Any, **kw: t.Any) -> TestResponse:
         """Call :meth:`open` with ``method`` set to ``GET``."""

@@ -2,17 +2,14 @@ from __future__ import annotations
 
 import io
 import typing as t
-from functools import partial
-from functools import update_wrapper
+from functools import partial, update_wrapper
 
-from .exceptions import ClientDisconnected
-from .exceptions import RequestEntityTooLarge
+from .exceptions import ClientDisconnected, RequestEntityTooLarge
 from .sansio import utils as _sansio_utils
 from .sansio.utils import host_is_trusted  # noqa: F401 # Imported as part of API
 
 if t.TYPE_CHECKING:
-    from _typeshed.wsgi import WSGIApplication
-    from _typeshed.wsgi import WSGIEnvironment
+    from _typeshed.wsgi import WSGIApplication, WSGIEnvironment
 
 
 def responder(f: t.Callable[..., WSGIApplication]) -> WSGIApplication:
@@ -312,9 +309,7 @@ class FileWrapper:
     def seekable(self) -> bool:
         if hasattr(self.file, "seekable"):
             return self.file.seekable()
-        if hasattr(self.file, "seek"):
-            return True
-        return False
+        return bool(hasattr(self.file, "seek"))
 
     def seek(self, *args: t.Any) -> None:
         if hasattr(self.file, "seek"):

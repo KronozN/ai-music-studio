@@ -6,13 +6,7 @@ import re
 import typing as t
 from gettext import gettext as _
 
-from .core import Argument
-from .core import Command
-from .core import Context
-from .core import Group
-from .core import Option
-from .core import Parameter
-from .core import ParameterSource
+from .core import Argument, Command, Context, Group, Option, Parameter, ParameterSource
 from .utils import echo
 
 
@@ -73,7 +67,7 @@ class CompletionItem:
         shell support could use it.
     """
 
-    __slots__ = ("value", "type", "help", "_info")
+    __slots__ = ("_info", "help", "type", "value")
 
     def __init__(
         self,

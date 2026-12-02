@@ -8,7 +8,9 @@ def auto_loop_factory(use_subprocess: bool = False) -> Callable[[], asyncio.Abst
     try:
         import uvloop  # noqa
     except ImportError:  # pragma: no cover
-        from vercel_runtime._vendor.uvicorn.loops.asyncio import asyncio_loop_factory as loop_factory
+        from vercel_runtime._vendor.uvicorn.loops.asyncio import (
+            asyncio_loop_factory as loop_factory,
+        )
 
         return loop_factory(use_subprocess=use_subprocess)
     else:  # pragma: no cover

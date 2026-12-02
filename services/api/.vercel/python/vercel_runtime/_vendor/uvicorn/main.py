@@ -11,9 +11,7 @@ from collections.abc import Callable
 from configparser import RawConfigParser
 from typing import IO, Any, get_args
 
-from vercel_runtime._vendor import click
-
-from vercel_runtime._vendor import uvicorn
+from vercel_runtime._vendor import click, uvicorn
 from vercel_runtime._vendor.uvicorn._types import ASGIApplication
 from vercel_runtime._vendor.uvicorn.config import (
     INTERFACES,

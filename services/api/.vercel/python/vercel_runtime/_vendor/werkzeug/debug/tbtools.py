@@ -139,8 +139,7 @@ def _process_traceback(
     limit = getattr(sys, "tracebacklimit", None)
 
     if limit is not None:
-        if limit < 0:
-            limit = 0
+        limit = max(limit, 0)
 
         frame_gen = itertools.islice(frame_gen, limit)
 
@@ -185,9 +184,8 @@ def _process_traceback(
             "globals": f.f_globals,
         }
 
-        if sys.version_info >= (3, 11):
-            frame_args["colno"] = fs.colno
-            frame_args["end_colno"] = fs.end_colno
+        frame_args["colno"] = fs.colno
+        frame_args["end_colno"] = fs.end_colno
 
         new_stack.append(DebugFrameSummary(**frame_args))
 
@@ -218,7 +216,7 @@ def _process_traceback(
 
 
 class DebugTraceback:
-    __slots__ = ("_te", "_cache_all_tracebacks", "_cache_all_frames")
+    __slots__ = ("_cache_all_frames", "_cache_all_tracebacks", "_te")
 
     def __init__(
         self,
@@ -355,11 +353,11 @@ class DebugFrameSummary(traceback.FrameSummary):
     """
 
     __slots__ = (
-        "local_ns",
-        "global_ns",
+        "_cache_console",
         "_cache_info",
         "_cache_is_library",
-        "_cache_console",
+        "global_ns",
+        "local_ns",
     )
 
     def __init__(

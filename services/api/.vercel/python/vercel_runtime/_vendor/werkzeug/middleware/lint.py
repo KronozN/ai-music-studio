@@ -25,9 +25,7 @@ from ..http import is_entity_header
 from ..wsgi import FileWrapper
 
 if t.TYPE_CHECKING:
-    from _typeshed.wsgi import StartResponse
-    from _typeshed.wsgi import WSGIApplication
-    from _typeshed.wsgi import WSGIEnvironment
+    from _typeshed.wsgi import StartResponse, WSGIApplication, WSGIEnvironment
 
 
 class WSGIWarning(Warning):
@@ -251,7 +249,7 @@ class LintMiddleware:
         self.app = app
 
     def check_environ(self, environ: WSGIEnvironment) -> None:
-        if type(environ) is not dict:  # noqa: E721
+        if type(environ) is not dict:
             warn(
                 "WSGI environment is not a standard Python dict.",
                 WSGIWarning,
@@ -319,14 +317,14 @@ class LintMiddleware:
         if status_code < 100:
             warn("Status code < 100 detected.", WSGIWarning, stacklevel=3)
 
-        if type(headers) is not list:  # noqa: E721
+        if type(headers) is not list:
             warn("Header list is not a list.", WSGIWarning, stacklevel=3)
 
         for item in headers:
             if type(item) is not tuple or len(item) != 2:
                 warn("Header items must be 2-item tuples.", WSGIWarning, stacklevel=3)
             name, value = item
-            if type(name) is not str or type(value) is not str:  # noqa: E721
+            if type(name) is not str or type(value) is not str:
                 warn(
                     "Header keys and values must be strings.", WSGIWarning, stacklevel=3
                 )
@@ -365,13 +363,12 @@ class LintMiddleware:
 
         location = headers.get("location")
 
-        if location is not None:
-            if not urlparse(location).netloc:
-                warn(
-                    "Absolute URLs required for location header.",
-                    HTTPWarning,
-                    stacklevel=4,
-                )
+        if location is not None and not urlparse(location).netloc:
+            warn(
+                "Absolute URLs required for location header.",
+                HTTPWarning,
+                stacklevel=4,
+            )
 
     def check_iterator(self, app_iter: t.Iterable[bytes]) -> None:
         if isinstance(app_iter, str):

@@ -394,7 +394,7 @@ def _format_server_timing(phases: dict[str, int]) -> str:
 
 def _take_cold_start_timing() -> str | None:
     """The cold start timings, for the first response to ask for them."""
-    global _pending_server_timing  # noqa: PLW0603
+    global _pending_server_timing
     # Warm responses skip the lock entirely.
     if _pending_server_timing is None:
         return None
@@ -416,7 +416,7 @@ def _add_cold_start_timing_asgi(message: dict[str, Any]) -> None:
 
 def _send_server_started(http_port: int) -> None:
     """Send ``server-started`` and release buffered init logs."""
-    global _pending_server_timing  # noqa: PLW0603
+    global _pending_server_timing
     ready_at = time.monotonic()
     phases = _cold_start_phases(ready_at)
     # The platform reads the breakdown off the first response, so it is only
@@ -552,7 +552,7 @@ if is_worker_service():
     except Exception:
         _stderr("Error bootstrapping worker service app:")
         _stderr(traceback.format_exc())
-        exit(1)
+        sys.exit(1)
 
 if is_cron_service():
     try:
@@ -562,7 +562,7 @@ if is_cron_service():
     except Exception:
         _stderr("Error bootstrapping cron service app:")
         _stderr(traceback.format_exc())
-        exit(1)
+        sys.exit(1)
 
 _mark_phase(_PHASE_IMPORT_FN)
 
@@ -575,8 +575,8 @@ def format_headers(
     key_to_list: dict[str, list[str]] = {}
     for key, value in headers.items():
         if decode and hasattr(key, "decode") and hasattr(value, "decode"):
-            key = key.decode()  # noqa: PLW2901
-            value = value.decode()  # noqa: PLW2901
+            key = key.decode()
+            value = value.decode()
         if key not in key_to_list:
             key_to_list[key] = []
         key_to_list[key].append(value)

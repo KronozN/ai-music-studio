@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import IO, Any, Literal
 
 from vercel_runtime._vendor import click
-
 from vercel_runtime._vendor.uvicorn._compat import iscoroutinefunction
 from vercel_runtime._vendor.uvicorn._types import ASGIApplication
 from vercel_runtime._vendor.uvicorn.importer import ImportFromStringError, import_from_string
@@ -77,7 +76,7 @@ LOGGING_CONFIG: dict[str, Any] = {
         },
         "access": {
             "()": "uvicorn.logging.AccessFormatter",
-            "fmt": '%(levelprefix)s %(client_addr)s - "%(request_line)s" %(status_code)s',  # noqa: E501
+            "fmt": '%(levelprefix)s %(client_addr)s - "%(request_line)s" %(status_code)s',
         },
     },
     "handlers": {
@@ -151,7 +150,7 @@ def resolve_reload_patterns(patterns_list: list[str], directories_list: list[str
 
     directories = list(set(directories))
     directories = list(map(Path, directories))
-    directories = list(map(lambda x: x.resolve(), directories))
+    directories = [x.resolve() for x in directories]
     directories = list({reload_path for reload_path in directories if is_dir(reload_path)})
 
     children = []
@@ -321,7 +320,7 @@ class Config:
 
             logger.info(
                 "Will watch for changes in these directories: %s",
-                sorted(list(map(str, self.reload_dirs))),
+                sorted(map(str, self.reload_dirs)),
             )
 
         if env_file is not None:
@@ -438,7 +437,7 @@ class Config:
         try:
             self.loaded_app = import_from_string(self.app)
         except ImportFromStringError as exc:
-            logger.error("Error loading ASGI app. %s" % exc)
+            logger.error(f"Error loading ASGI app. {exc}")
             sys.exit(1)
 
         try:
@@ -490,7 +489,7 @@ class Config:
             try:
                 return import_from_string(self.loop)
             except ImportFromStringError as exc:
-                logger.error("Error loading custom loop setup function. %s" % exc)
+                logger.error(f"Error loading custom loop setup function. {exc}")
                 sys.exit(1)
         if loop_factory is None:
             return None

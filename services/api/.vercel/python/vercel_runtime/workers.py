@@ -69,7 +69,7 @@ def install_queue_integrations(*, queue_serving: bool) -> None:
     spec = (os.environ.get("VERCEL_QUEUE_INTEGRATIONS") or "").strip()
     if not spec:
         return
-    import inspect  # noqa: PLC0415
+    import inspect
 
     for entry in spec.split(","):
         module_name, _, rest = entry.strip().partition(":")
@@ -236,7 +236,7 @@ def bootstrap_queue_service_app() -> object:
 
 def _load_workers_runtime() -> Any | None:
     with contextlib.suppress(ImportError):
-        import vercel.workers._runtime as workers_runtime  # type: ignore[import-not-found]  # noqa: PLC0415, PLC2701  # pyright: ignore[reportMissingImports]
+        import vercel.workers._runtime as workers_runtime  # type: ignore[import-not-found]  # pyright: ignore[reportMissingImports]
 
         return workers_runtime
     return None

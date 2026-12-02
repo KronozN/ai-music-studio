@@ -7,11 +7,8 @@ import inspect
 import os
 import sys
 import typing as t
-from collections import abc
-from collections import Counter
-from contextlib import AbstractContextManager
-from contextlib import contextmanager
-from contextlib import ExitStack
+from collections import Counter, abc
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from functools import update_wrapper
 from gettext import gettext as _
 from gettext import ngettext
@@ -19,29 +16,27 @@ from itertools import repeat
 from types import TracebackType
 
 from . import types
-from .exceptions import Abort
-from .exceptions import BadParameter
-from .exceptions import ClickException
-from .exceptions import Exit
-from .exceptions import MissingParameter
-from .exceptions import NoArgsIsHelpError
-from .exceptions import UsageError
-from .formatting import HelpFormatter
-from .formatting import join_options
-from .globals import pop_context
-from .globals import push_context
-from .parser import _flag_needs_value
-from .parser import _OptionParser
-from .parser import _split_opt
-from .termui import confirm
-from .termui import prompt
-from .termui import style
-from .utils import _detect_program_name
-from .utils import _expand_args
-from .utils import echo
-from .utils import make_default_short_help
-from .utils import make_str
-from .utils import PacifyFlushWrapper
+from .exceptions import (
+    Abort,
+    BadParameter,
+    ClickException,
+    Exit,
+    MissingParameter,
+    NoArgsIsHelpError,
+    UsageError,
+)
+from .formatting import HelpFormatter, join_options
+from .globals import pop_context, push_context
+from .parser import _flag_needs_value, _OptionParser, _split_opt
+from .termui import confirm, prompt, style
+from .utils import (
+    PacifyFlushWrapper,
+    _detect_program_name,
+    _expand_args,
+    echo,
+    make_default_short_help,
+    make_str,
+)
 
 if t.TYPE_CHECKING:
     from .shell_completion import CompletionItem
@@ -472,7 +467,7 @@ class Context:
             "auto_envvar_prefix": self.auto_envvar_prefix,
         }
 
-    def __enter__(self) -> Context:
+    def __enter__(self) -> t.Self:
         self._depth += 1
         push_context(self)
         return self
@@ -789,9 +784,8 @@ class Context:
         else:
             ctx = self
 
-        with augment_usage_errors(self):
-            with ctx:
-                return callback(*args, **kwargs)
+        with augment_usage_errors(self), ctx:
+            return callback(*args, **kwargs)
 
     def forward(self, cmd: Command, /, *args: t.Any, **kwargs: t.Any) -> t.Any:
         """Similar to :meth:`invoke` but fills in default keyword
@@ -1194,7 +1188,7 @@ class Command:
         opts, args, param_order = parser.parse_args(args=args)
 
         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
-            value, args = param.handle_parse_result(ctx, opts, args)
+            _value, args = param.handle_parse_result(ctx, opts, args)
 
         if args and not ctx.allow_extra_args and not ctx.resilient_parsing:
             ctx.fail(
@@ -1507,7 +1501,7 @@ class Group(Command):
     #: custom groups.
     #:
     #: .. versionadded:: 8.0
-    group_class: type[Group] | type[type] | None = None
+    group_class: type[Group | type] | None = None
     # Literal[type] isn't valid, so use Type[type]
 
     def __init__(
@@ -2340,10 +2334,7 @@ class Parameter:
         if value is None:
             return True
 
-        if (self.nargs != 1 or self.multiple) and value == ():
-            return True
-
-        return False
+        return bool((self.nargs != 1 or self.multiple) and value == ())
 
     def process_value(self, ctx: Context, value: t.Any) -> t.Any:
         value = self.type_cast_value(ctx, value)
@@ -2824,13 +2815,12 @@ class Option(Parameter):
         if self.show_envvar:
             envvar = self.envvar
 
-            if envvar is None:
-                if (
-                    self.allow_from_autoenv
-                    and ctx.auto_envvar_prefix is not None
-                    and self.name is not None
-                ):
-                    envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
+            if envvar is None and (
+                self.allow_from_autoenv
+                and ctx.auto_envvar_prefix is not None
+                and self.name is not None
+            ):
+                envvar = f"{ctx.auto_envvar_prefix}_{self.name.upper()}"
 
             if envvar is not None:
                 if isinstance(envvar, str):
@@ -3059,9 +3049,8 @@ class Argument(Parameter):
 
         super().__init__(param_decls, required=required, **attrs)
 
-        if __debug__:
-            if self.default is not None and self.nargs == -1:
-                raise TypeError("'default' is not supported for nargs=-1.")
+        if __debug__ and self.default is not None and self.nargs == -1:
+            raise TypeError("'default' is not supported for nargs=-1.")
 
     @property
     def human_readable_name(self) -> str:

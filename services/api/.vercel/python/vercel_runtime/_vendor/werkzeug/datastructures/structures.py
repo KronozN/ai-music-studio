@@ -6,10 +6,7 @@ from copy import deepcopy
 
 from .. import exceptions
 from .._internal import _missing
-from .mixins import ImmutableDictMixin
-from .mixins import ImmutableListMixin
-from .mixins import ImmutableMultiDictMixin
-from .mixins import UpdateDictMixin
+from .mixins import ImmutableDictMixin, ImmutableListMixin, ImmutableMultiDictMixin, UpdateDictMixin
 
 if t.TYPE_CHECKING:
     import typing_extensions as te
@@ -553,7 +550,7 @@ class _omd_bucket(t.Generic[K, V]):
     possible to access elements in O(1) and iterate in O(n).
     """
 
-    __slots__ = ("prev", "key", "value", "next")
+    __slots__ = ("key", "next", "prev", "value")
 
     def __init__(self, omd: _OrderedMultiDict[K, V], key: K, value: V) -> None:
         self.prev: _omd_bucket[K, V] | None = omd._last_bucket
@@ -895,7 +892,7 @@ class CombinedMultiDict(ImmutableMultiDictMixin[K, V], MultiDict[K, V]):  # type
         """This function exists so __len__ can be implemented more efficiently,
         saving one list creation from an iterator.
         """
-        return set(k for d in self.dicts for k in d)
+        return {k for d in self.dicts for k in d}
 
     def keys(self) -> cabc.Iterable[K]:  # type: ignore[override]
         return self._keys_impl()
@@ -920,8 +917,7 @@ class CombinedMultiDict(ImmutableMultiDictMixin[K, V], MultiDict[K, V]):  # type
                     yield key, value
 
     def values(self) -> cabc.Iterable[V]:  # type: ignore[override]
-        for _, value in self.items():
-            yield value
+        yield from self.values()
 
     def lists(self) -> cabc.Iterable[tuple[K, list[V]]]:
         rv: dict[K, list[V]] = {}
@@ -1212,7 +1208,7 @@ class HeaderSet(cabc.MutableSet[str]):
 
 
 # circular dependencies
-from .. import http  # noqa: E402
+from .. import http
 
 
 def __getattr__(name: str) -> t.Any:

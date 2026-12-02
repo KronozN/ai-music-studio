@@ -7,8 +7,7 @@ import typing as t
 from .._internal import _missing
 from ..exceptions import BadRequestKeyError
 from .mixins import ImmutableHeadersMixin
-from .structures import iter_multi_items
-from .structures import MultiDict
+from .structures import MultiDict, iter_multi_items
 
 if t.TYPE_CHECKING:
     import typing_extensions as te
@@ -219,8 +218,7 @@ class Headers:
             yield key
 
     def values(self) -> t.Iterable[str]:
-        for _, value in self.items():
-            yield value
+        yield from self.values()
 
     def extend(
         self,
@@ -514,7 +512,7 @@ class Headers:
         """
         if arg is not None:
             if isinstance(arg, (Headers, MultiDict)):
-                for key in arg.keys():
+                for key in arg:
                     self.setlist(key, arg.getlist(key))
             elif isinstance(arg, cabc.Mapping):
                 for key, value in arg.items():
@@ -659,4 +657,4 @@ class EnvironHeaders(ImmutableHeadersMixin, Headers):  # type: ignore[misc]
 
 
 # circular dependencies
-from .. import http  # noqa: E402
+from .. import http

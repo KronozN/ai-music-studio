@@ -170,10 +170,7 @@ def _get_args_for_reloading() -> list[str]:
     """Determine how the script was executed, and return the args needed
     to execute it again in a new process.
     """
-    if sys.version_info >= (3, 10):
-        # sys.orig_argv, added in Python 3.10, contains the exact args used to invoke
-        # Python. Still replace argv[0] with sys.executable for accuracy.
-        return [sys.executable, *sys.orig_argv[1:]]
+    return [sys.executable, *sys.orig_argv[1:]]
 
     rv = [sys.executable]
     py_script = sys.argv[0]
@@ -232,13 +229,13 @@ class ReloaderLoop:
         self,
         extra_files: t.Iterable[str] | None = None,
         exclude_patterns: t.Iterable[str] | None = None,
-        interval: int | float = 1,
+        interval: float = 1,
     ) -> None:
         self.extra_files: set[str] = {os.path.abspath(x) for x in extra_files or ()}
         self.exclude_patterns: set[str] = set(exclude_patterns or ())
         self.interval = interval
 
-    def __enter__(self) -> ReloaderLoop:
+    def __enter__(self) -> t.Self:
         """Do any setup, then run one step of the watch to populate the
         initial filesystem state.
         """
@@ -247,7 +244,6 @@ class ReloaderLoop:
 
     def __exit__(self, exc_type, exc_val, exc_tb):  # type: ignore
         """Clean up any resources associated with the reloader."""
-        pass
 
     def run(self) -> None:
         """Continually run the watch step, sleeping for the configured
@@ -261,7 +257,6 @@ class ReloaderLoop:
         """Run one step for watching the filesystem. Called once to set
         up initial state, then repeatedly to update it.
         """
-        pass
 
     def restart_with_reloader(self) -> int:
         """Spawn a new Python interpreter with the same arguments as the
@@ -312,13 +307,15 @@ class StatReloaderLoop(ReloaderLoop):
 
 class WatchdogReloaderLoop(ReloaderLoop):
     def __init__(self, *args: t.Any, **kwargs: t.Any) -> None:
-        from watchdog.events import EVENT_TYPE_CLOSED
-        from watchdog.events import EVENT_TYPE_CREATED
-        from watchdog.events import EVENT_TYPE_DELETED
-        from watchdog.events import EVENT_TYPE_MODIFIED
-        from watchdog.events import EVENT_TYPE_MOVED
-        from watchdog.events import FileModifiedEvent
-        from watchdog.events import PatternMatchingEventHandler
+        from watchdog.events import (
+            EVENT_TYPE_CLOSED,
+            EVENT_TYPE_CREATED,
+            EVENT_TYPE_DELETED,
+            EVENT_TYPE_MODIFIED,
+            EVENT_TYPE_MOVED,
+            FileModifiedEvent,
+            PatternMatchingEventHandler,
+        )
         from watchdog.observers import Observer
 
         super().__init__(*args, **kwargs)
@@ -340,8 +337,7 @@ class WatchdogReloaderLoop(ReloaderLoop):
 
         reloader_name = Observer.__name__.lower()  # type: ignore[attr-defined]
 
-        if reloader_name.endswith("observer"):
-            reloader_name = reloader_name[:-8]
+        reloader_name = reloader_name.removesuffix("observer")
 
         self.name = f"watchdog ({reloader_name})"
         self.observer = Observer()
@@ -437,7 +433,7 @@ def run_with_reloader(
     main_func: t.Callable[[], None],
     extra_files: t.Iterable[str] | None = None,
     exclude_patterns: t.Iterable[str] | None = None,
-    interval: int | float = 1,
+    interval: float = 1,
     reloader_type: str = "auto",
 ) -> None:
     """Run the given function in an independent Python interpreter."""

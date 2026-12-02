@@ -3,10 +3,8 @@ from __future__ import annotations
 import difflib
 import typing as t
 
-from ..exceptions import BadRequest
-from ..exceptions import HTTPException
-from ..utils import cached_property
-from ..utils import redirect
+from ..exceptions import BadRequest, HTTPException
+from ..utils import cached_property, redirect
 
 if t.TYPE_CHECKING:
     from _typeshed.wsgi import WSGIEnvironment
@@ -56,7 +54,7 @@ class RequestPath(RoutingException):
         self.path_info = path_info
 
 
-class RequestAliasRedirect(RoutingException):  # noqa: B903
+class RequestAliasRedirect(RoutingException):
     """This rule is an alias and wants to redirect to the canonical URL."""
 
     def __init__(self, matched_values: t.Mapping[str, t.Any], endpoint: t.Any) -> None:

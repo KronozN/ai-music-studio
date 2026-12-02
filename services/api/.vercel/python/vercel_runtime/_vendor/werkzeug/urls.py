@@ -4,11 +4,7 @@ import codecs
 import re
 import typing as t
 import urllib.parse
-from urllib.parse import quote
-from urllib.parse import unquote
-from urllib.parse import urlencode
-from urllib.parse import urlsplit
-from urllib.parse import urlunsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit, urlunsplit
 
 from .datastructures import iter_multi_items
 
@@ -32,7 +28,7 @@ def _make_unquote_part(name: str, chars: str) -> t.Callable[[str], str]:
     the meaning of a given part of a URL.
     """
     choices = "|".join(f"{ord(c):02X}" for c in sorted(chars))
-    pattern = re.compile(f"((?:%(?:{choices}))+)", re.I)
+    pattern = re.compile(f"((?:%(?:{choices}))+)", re.IGNORECASE)
 
     def _unquote_partial(value: str) -> str:
         parts = iter(pattern.split(value))

@@ -9,9 +9,9 @@ import secrets
 SALT_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 DEFAULT_PBKDF2_ITERATIONS = 1_000_000
 
-_os_alt_seps: list[str] = list(
+_os_alt_seps: list[str] = [
     sep for sep in [os.sep, os.path.altsep] if sep is not None and sep != "/"
-)
+]
 # https://chrisdenton.github.io/omnipath/Special%20Dos%20Device%20Names.html
 _windows_device_files = {
     "AUX",
@@ -170,16 +170,7 @@ def safe_join(directory: str, *pathnames: str) -> str | None:
             filename = posixpath.normpath(filename)
 
         if (
-            any(sep in filename for sep in _os_alt_seps)
-            or (
-                os.name == "nt"
-                and filename.partition(".")[0].strip().upper() in _windows_device_files
-            )
-            or os.path.isabs(filename)
-            # ntpath.isabs doesn't catch this on Python < 3.11
-            or filename.startswith("/")
-            or filename == ".."
-            or filename.startswith("../")
+            any(sep in filename for sep in _os_alt_seps) or os.name == "nt" and filename.partition(".")[0].strip().upper() in _windows_device_files or os.path.isabs(filename) or filename.startswith(("/", "../")) or filename == ".."
         ):
             return None
 

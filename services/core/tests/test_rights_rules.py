@@ -5,16 +5,16 @@ from ams_core.rights_rules import unmet_requirements
 
 
 def make_track(source_type="LICENSED", evidence=True, **rights):
-    base = dict(
-        composition_basis="LICENSED",
-        recording_basis="LICENSED",
-        commercial_use_allowed=True,
-        youtube_use_allowed=True,
-        attribution_required=False,
-        attribution_text=None,
-        licence_terms_ref="Licence #1",
-        licence_expires_on=None,
-    )
+    base = {
+        "composition_basis": "LICENSED",
+        "recording_basis": "LICENSED",
+        "commercial_use_allowed": True,
+        "youtube_use_allowed": True,
+        "attribution_required": False,
+        "attribution_text": None,
+        "licence_terms_ref": "Licence #1",
+        "licence_expires_on": None,
+    }
     base.update(rights)
     return NS(
         source_type=source_type,

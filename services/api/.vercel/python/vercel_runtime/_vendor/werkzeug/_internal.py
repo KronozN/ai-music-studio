@@ -4,8 +4,7 @@ import logging
 import re
 import sys
 import typing as t
-from datetime import datetime
-from datetime import timezone
+from datetime import UTC, datetime
 
 if t.TYPE_CHECKING:
     from _typeshed.wsgi import WSGIEnvironment
@@ -110,9 +109,9 @@ def _dt_as_utc(dt: datetime | None) -> datetime | None:
         return dt
 
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    elif dt.tzinfo != timezone.utc:
-        return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    elif dt.tzinfo != UTC:
+        return dt.astimezone(UTC)
 
     return dt
 

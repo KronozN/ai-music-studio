@@ -20,14 +20,16 @@ from pathlib import Path
 from shutil import which
 from types import TracebackType
 
-from ._compat import _default_text_stdout
-from ._compat import CYGWIN
-from ._compat import get_best_encoding
-from ._compat import isatty
-from ._compat import open_stream
-from ._compat import strip_ansi
-from ._compat import term_len
-from ._compat import WIN
+from ._compat import (
+    CYGWIN,
+    WIN,
+    _default_text_stdout,
+    get_best_encoding,
+    isatty,
+    open_stream,
+    strip_ansi,
+    term_len,
+)
 from .exceptions import ClickException
 from .utils import echo
 
@@ -464,13 +466,13 @@ def _pipepager(
     except BrokenPipeError:
         # In case the pager exited unexpectedly, ignore the broken pipe error.
         pass
-    except Exception as e:
+    except Exception:
         # In case there is an exception we want to close the pager immediately
         # and let the caller handle it.
         # Otherwise the pager will keep running, and the user may not notice
         # the error message, or worse yet it may leave the terminal in a broken state.
         c.terminate()
-        raise e
+        raise
     finally:
         # We must close stdin and wait for the pager to exit before we continue
         try:
@@ -741,7 +743,6 @@ def _translate_ch_to_exc(ch: str) -> None:
     if ch == "\x1a" and WIN:  # Windows, Ctrl+Z
         raise EOFError()
 
-    return None
 
 
 if sys.platform == "win32":

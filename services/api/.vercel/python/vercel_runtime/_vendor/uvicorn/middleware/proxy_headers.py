@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import ipaddress
 
-from vercel_runtime._vendor.uvicorn._types import ASGI3Application, ASGIReceiveCallable, ASGISendCallable, Scope
+from vercel_runtime._vendor.uvicorn._types import (
+    ASGI3Application,
+    ASGIReceiveCallable,
+    ASGISendCallable,
+    Scope,
+)
 
 
 class ProxyHeadersMiddleware:

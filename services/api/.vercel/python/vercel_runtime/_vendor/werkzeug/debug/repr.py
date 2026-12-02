@@ -196,7 +196,7 @@ class DebugReprGenerator:
             return f'<span class="help">{helper!r}</span>'
         if isinstance(obj, (int, float, complex)):
             return f'<span class="number">{obj!r}</span>'
-        if isinstance(obj, str) or isinstance(obj, bytes):
+        if isinstance(obj, (str, bytes)):
             return self.string_repr(obj)
         if isinstance(obj, RegexType):
             return self.regex_repr(obj)

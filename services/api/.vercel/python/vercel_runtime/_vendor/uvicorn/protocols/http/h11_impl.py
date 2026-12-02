@@ -10,7 +10,6 @@ from urllib.parse import unquote
 
 from vercel_runtime._vendor import h11
 from vercel_runtime._vendor.h11._connection import DEFAULT_MAX_INCOMPLETE_EVENT_SIZE
-
 from vercel_runtime._vendor.uvicorn._types import (
     ASGI3Application,
     ASGIReceiveEvent,
@@ -22,8 +21,19 @@ from vercel_runtime._vendor.uvicorn._types import (
 )
 from vercel_runtime._vendor.uvicorn.config import Config
 from vercel_runtime._vendor.uvicorn.logging import TRACE_LOG_LEVEL
-from vercel_runtime._vendor.uvicorn.protocols.http.flow_control import CLOSE_HEADER, HIGH_WATER_LIMIT, FlowControl, service_unavailable
-from vercel_runtime._vendor.uvicorn.protocols.utils import get_client_addr, get_local_addr, get_path_with_query_string, get_remote_addr, is_ssl
+from vercel_runtime._vendor.uvicorn.protocols.http.flow_control import (
+    CLOSE_HEADER,
+    HIGH_WATER_LIMIT,
+    FlowControl,
+    service_unavailable,
+)
+from vercel_runtime._vendor.uvicorn.protocols.utils import (
+    get_client_addr,
+    get_local_addr,
+    get_path_with_query_string,
+    get_remote_addr,
+    is_ssl,
+)
 from vercel_runtime._vendor.uvicorn.server import ServerState
 
 
@@ -148,15 +158,13 @@ class H11Protocol(asyncio.Protocol):
         return None
 
     def _should_upgrade_to_ws(self) -> bool:
-        if self.ws_protocol_class is None:
-            return False
-        return True
+        return self.ws_protocol_class is not None
 
     def _unsupported_upgrade_warning(self) -> None:
         msg = "Unsupported upgrade request."
         self.logger.warning(msg)
         if not self._should_upgrade_to_ws():
-            msg = "No supported WebSocket library detected. Please use \"pip install 'uvicorn[standard]'\", or install 'websockets' or 'wsproto' manually."  # noqa: E501
+            msg = "No supported WebSocket library detected. Please use \"pip install 'uvicorn[standard]'\", or install 'websockets' or 'wsproto' manually."
             self.logger.warning(msg)
 
     def _should_upgrade(self) -> bool:

@@ -10,13 +10,12 @@ from socket import socket
 from typing import Any
 
 from vercel_runtime._vendor import click
-
 from vercel_runtime._vendor.uvicorn._subprocess import get_subprocess
 from vercel_runtime._vendor.uvicorn.config import Config
 
 SIGNALS = {
     getattr(signal, f"SIG{x}"): x
-    for x in "INT TERM BREAK HUP QUIT TTIN TTOU USR1 USR2 WINCH".split()
+    for x in ["INT", "TERM", "BREAK", "HUP", "QUIT", "TTIN", "TTOU", "USR1", "USR2", "WINCH"]
     if hasattr(signal, f"SIG{x}")
 }
 

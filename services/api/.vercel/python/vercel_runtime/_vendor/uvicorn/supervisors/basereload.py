@@ -11,7 +11,6 @@ from socket import socket
 from types import FrameType
 
 from vercel_runtime._vendor import click
-
 from vercel_runtime._vendor.uvicorn._subprocess import get_subprocess
 from vercel_runtime._vendor.uvicorn.config import Config
 
@@ -110,7 +109,7 @@ class BaseReload:
         for sock in self.sockets:
             sock.close()
 
-        message = f"Stopping reloader process [{str(self.pid)}]"
+        message = f"Stopping reloader process [{self.pid!s}]"
         color_message = "Stopping reloader process [{}]".format(click.style(str(self.pid), fg="cyan", bold=True))
         logger.info(message, extra={"color_message": color_message})
 

@@ -82,9 +82,8 @@ class ETags(cabc.Collection[str]):
             from ..http import generate_etag
 
             etag = generate_etag(data)
-        if include_weak:
-            if etag in self._weak:
-                return True
+        if include_weak and etag in self._weak:
+            return True
         return etag in self._strong
 
     def __bool__(self) -> bool:

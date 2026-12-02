@@ -16,15 +16,18 @@ from types import FrameType
 from typing import TYPE_CHECKING, TypeAlias
 
 from vercel_runtime._vendor import click
-
 from vercel_runtime._vendor.uvicorn._compat import asyncio_run
 from vercel_runtime._vendor.uvicorn.config import Config
 
 if TYPE_CHECKING:
     from vercel_runtime._vendor.uvicorn.protocols.http.h11_impl import H11Protocol
     from vercel_runtime._vendor.uvicorn.protocols.http.httptools_impl import HttpToolsProtocol
-    from vercel_runtime._vendor.uvicorn.protocols.websockets.websockets_impl import WebSocketProtocol
-    from vercel_runtime._vendor.uvicorn.protocols.websockets.websockets_sansio_impl import WebSocketsSansIOProtocol
+    from vercel_runtime._vendor.uvicorn.protocols.websockets.websockets_impl import (
+        WebSocketProtocol,
+    )
+    from vercel_runtime._vendor.uvicorn.protocols.websockets.websockets_sansio_impl import (
+        WebSocketsSansIOProtocol,
+    )
     from vercel_runtime._vendor.uvicorn.protocols.websockets.wsproto_impl import WSProtocol
 
     Protocols: TypeAlias = H11Protocol | HttpToolsProtocol | WSProtocol | WebSocketProtocol | WebSocketsSansIOProtocol
@@ -280,7 +283,7 @@ class Server:
                 self._wait_tasks_to_complete(),
                 timeout=self.config.timeout_graceful_shutdown,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.error(
                 "Cancel %s running task(s), timeout graceful shutdown exceeded",
                 len(self.server_state.tasks),

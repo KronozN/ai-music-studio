@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import sys
 from asyncio.transports import BaseTransport, Transport
 from http import HTTPStatus
-from typing import Any, Literal, cast
+from typing import Any, Literal, assert_never, cast
 from urllib.parse import unquote
 
 from websockets.exceptions import InvalidState
@@ -34,11 +33,6 @@ from vercel_runtime._vendor.uvicorn.protocols.utils import (
     is_ssl,
 )
 from vercel_runtime._vendor.uvicorn.server import ServerState
-
-if sys.version_info >= (3, 11):  # pragma: no cover
-    from typing import assert_never
-else:  # pragma: no cover
-    from typing_extensions import assert_never
 
 
 class WebSocketsSansIOProtocol(asyncio.Protocol):

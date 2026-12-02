@@ -16,6 +16,8 @@ except ImportError:  # pragma: no cover
 
         AutoWebSocketsProtocol = WSProtocol
 else:
-    from vercel_runtime._vendor.uvicorn.protocols.websockets.websockets_impl import WebSocketProtocol
+    from vercel_runtime._vendor.uvicorn.protocols.websockets.websockets_impl import (
+        WebSocketProtocol,
+    )
 
     AutoWebSocketsProtocol = WebSocketProtocol
