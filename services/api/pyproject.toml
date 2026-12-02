@@ -30,10 +30,3 @@ line-length = 100
 pythonpath = ["."]
 testpaths = ["tests"]
 
-[tool.vercel]
-entrypoint = "services/api/app/main.py"
-framework = "fastapi"
-root = "services/api"
-pythonVersion = "3.11"
-buildCommand = "pip install -r requirements.txt"
-installCommand = "pip install -r requirements.txt"
