@@ -8,8 +8,8 @@
     },
     "api": {
       "root": "services/api",
-      "framework": "fastapi",
-      "entrypoint": "app.main:app"
+      "entrypoint": "app.main:app",
+      "framework": "fastapi"
     }
   },
   "rewrites": [
