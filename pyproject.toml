@@ -4,8 +4,3 @@ members = ["services/api", "services/core"]
 [tool.ruff]
 target-version = "py311"
 force-exclude = true
-extend-exclude = [
-    ".vercel",
-    "**/.vercel/**",
-    "services/api/.vercel/**",
-]
