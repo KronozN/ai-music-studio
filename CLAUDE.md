@@ -22,7 +22,7 @@ pnpm db:migrate          # apply infrastructure/migrations/*.sql
 pnpm lint                # all JS workspaces
 pnpm typecheck
 pnpm build
-pnpm test:web            # Vitest for apps/web (root `pnpm test` is a placeholder that fails)
+pnpm test                # all JS workspace tests (currently Vitest in apps/web; also pnpm test:web)
 pnpm --filter web exec vitest run src/lib/api.test.ts        # one test file
 pnpm --filter web exec vitest run -t "test name"             # by name
 
@@ -72,7 +72,7 @@ Track rights status: `PENDING → PENDING_REVIEW → APPROVED | REJECTED` (`app/
 Service-layer errors (`app/services/errors.py`): raise `Conflict` (409, with blockers) or `PermissionDenied` (403); `main.py` maps them to responses.
 
 ### Migrations
-`NNNN_description.sql`, forward-only, applied in sorted order by `app/tools/migrate.py`, one transaction per file. The runner stores a checksum and **refuses to run if an applied migration was edited**, so always add a new file instead. Two files already share the prefix `0002`; use the next unused number.
+`NNNN_description.sql`, forward-only, applied in sorted order by `app/tools/migrate.py`, one transaction per file. The runner stores a checksum and **refuses to run if an applied migration was edited**, so always add a new file instead. Two files already share the prefix `0002`; don't renumber them (existing databases record them by name), and give each new migration the next unused number.
 
 ### Frontend data layer (ADR-0010, ADR-0018)
 - Pages are server components that await `params` and pass plain props to client components. Hooks that read the URL go in small client components wrapped in Suspense, because Cache Components makes prerendering fail otherwise. Dynamic routes need a `loading.tsx`.
