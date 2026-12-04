@@ -13,9 +13,7 @@ class Workspace(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(120))
-    personal_owner_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, unique=True, nullable=True
-    )
+    personal_owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, unique=True, nullable=True)
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 

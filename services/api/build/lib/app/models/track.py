@@ -48,9 +48,7 @@ class Track(Base):
 class TrackRights(Base):
     __tablename__ = "track_rights"
 
-    track_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("tracks.id"), primary_key=True
-    )
+    track_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tracks.id"), primary_key=True)
     composition_basis: Mapped[str] = mapped_column(String(20), default="UNKNOWN")
     recording_basis: Mapped[str] = mapped_column(String(20), default="UNKNOWN")
     commercial_use_allowed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
@@ -99,4 +97,3 @@ class RightsEvent(Base):
     self_approved: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
-   

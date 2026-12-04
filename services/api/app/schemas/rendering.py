@@ -32,6 +32,7 @@ class RenderReadiness(BaseModel):
 class RenderRequestCreate(BaseModel):
     render_type: RenderType = RenderType.PREVIEW
 
+
 class ManifestItem(BaseModel):
     """One track as it was approved when the render was requested."""
 
@@ -40,7 +41,8 @@ class ManifestItem(BaseModel):
     position: int
     approval_event_id: int | None = None
     self_approved: bool = False  # default covers requests created before Step 1.6
-    
+
+
 class RenderRequestRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

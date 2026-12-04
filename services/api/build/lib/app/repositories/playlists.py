@@ -25,7 +25,5 @@ def list_all(db: Session, workspace_id: UUID) -> list[Playlist]:
 
 
 def get(db: Session, workspace_id: UUID, playlist_id: UUID) -> Playlist | None:
-    stmt = select(Playlist).where(
-        Playlist.id == playlist_id, Playlist.workspace_id == workspace_id
-    )
+    stmt = select(Playlist).where(Playlist.id == playlist_id, Playlist.workspace_id == workspace_id)
     return db.scalar(stmt)

@@ -49,9 +49,7 @@ def migrate(database_url: str, directory: Path = MIGRATIONS_DIR) -> list[str]:
                 )
                 """
             )
-            done = dict(
-                conn.execute("select version, checksum from schema_migrations").fetchall()
-            )
+            done = dict(conn.execute("select version, checksum from schema_migrations").fetchall())
             for path in migration_files(directory):
                 version = path.stem
                 digest = checksum(path)

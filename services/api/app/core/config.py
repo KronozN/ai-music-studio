@@ -7,10 +7,10 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     database_url: str = "postgresql+psycopg://ams:ams_dev_password@localhost:5433/ams"
     cors_origins: str = "http://localhost:3000"
-    
+
     supabase_jwt_issuer: str | None = None
     supabase_jwks_url: str | None = None
-    supabase_jwt_audience: str = "authenticated"    
+    supabase_jwt_audience: str = "authenticated"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -88,8 +88,11 @@ def test_new_track_is_pending_and_cannot_be_submitted(client):
 def test_public_domain_composition_does_not_cover_the_recording(client):
     track_id = make_track(client, "PUBLIC_DOMAIN", "Nocturne")
     complete_rights(
-        client, track_id, composition_basis="PUBLIC_DOMAIN",
-        recording_basis="UNKNOWN", licence_terms_ref=None,
+        client,
+        track_id,
+        composition_basis="PUBLIC_DOMAIN",
+        recording_basis="UNKNOWN",
+        licence_terms_ref=None,
     )
     add_evidence(client, track_id)
     r = submit(client, track_id)
@@ -140,9 +143,12 @@ def test_identical_save_keeps_approval(client):
 def test_expired_licence_is_detected():
     track = Track(title="x", source_type="LICENSED", rights_status="APPROVED")
     track.rights = TrackRights(
-        composition_basis="LICENSED", recording_basis="LICENSED",
-        commercial_use_allowed=True, youtube_use_allowed=True,
-        attribution_required=False, licence_terms_ref="Licence #1",
+        composition_basis="LICENSED",
+        recording_basis="LICENSED",
+        commercial_use_allowed=True,
+        youtube_use_allowed=True,
+        attribution_required=False,
+        licence_terms_ref="Licence #1",
         licence_expires_on=date(2029, 12, 31),
     )
     track.evidence.append(

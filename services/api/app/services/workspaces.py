@@ -22,9 +22,7 @@ def ensure_personal_workspace(db: Session, user: AuthUser) -> tuple[Workspace, W
         workspace = Workspace(
             name=PERSONAL_WORKSPACE_NAME, personal_owner_id=user.id, created_by=user.id
         )
-        workspace.members.append(
-            WorkspaceMember(user_id=user.id, role=WorkspaceRole.OWNER.value)
-        )
+        workspace.members.append(WorkspaceMember(user_id=user.id, role=WorkspaceRole.OWNER.value))
         db.add(workspace)
         try:
             db.commit()

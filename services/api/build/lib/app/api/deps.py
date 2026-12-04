@@ -102,6 +102,4 @@ def require_permission(permission: Permission):
 CanRead = Annotated[RequestContext, Depends(require_permission(Permission.READ))]
 CanEdit = Annotated[RequestContext, Depends(require_permission(Permission.EDIT_CONTENT))]
 CanReview = Annotated[RequestContext, Depends(require_permission(Permission.REVIEW_RIGHTS))]
-CanRequestRender = Annotated[
-    RequestContext, Depends(require_permission(Permission.REQUEST_RENDER))
-]
+CanRequestRender = Annotated[RequestContext, Depends(require_permission(Permission.REQUEST_RENDER))]

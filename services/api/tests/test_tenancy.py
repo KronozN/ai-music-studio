@@ -101,7 +101,9 @@ def test_cannot_add_another_users_track_to_your_own_playlist(client, make_client
     other = make_client()
     foreign_track = create_track(client)
     own_playlist = create_playlist(other)
-    response = other.post(f"{API}/playlists/{own_playlist}/tracks", json={"track_id": foreign_track})
+    response = other.post(
+        f"{API}/playlists/{own_playlist}/tracks", json={"track_id": foreign_track}
+    )
     assert response.status_code == 404
 
 

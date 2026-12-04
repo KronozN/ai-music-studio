@@ -10,7 +10,9 @@ PLAYLIST = {"name": "Autumn focus", "genres": ["Lo-fi"], "target_duration_minute
 
 
 def test_exported_openapi_is_current():
-    assert OUTPUT_PATH.exists(), "packages/shared-types/openapi.json is missing. Run: pnpm types:generate"
+    assert OUTPUT_PATH.exists(), (
+        "packages/shared-types/openapi.json is missing. Run: pnpm types:generate"
+    )
     assert OUTPUT_PATH.read_text(encoding="utf-8") == render_schema(), (
         "packages/shared-types/openapi.json is stale. Run: pnpm types:generate and commit the result."
     )

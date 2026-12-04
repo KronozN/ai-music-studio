@@ -32,10 +32,8 @@ class PlaylistTrack(Base):
     playlist_id: Mapped[uuid.UUID] = mapped_column(
         Uuid, ForeignKey("playlists.id"), primary_key=True
     )
-    track_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("tracks.id"), primary_key=True
-    )
+    track_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tracks.id"), primary_key=True)
     position: Mapped[int] = mapped_column(Integer)
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-    
+
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)

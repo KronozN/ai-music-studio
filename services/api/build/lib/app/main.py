@@ -14,7 +14,8 @@ from app.services.errors import Conflict, PermissionDenied
 async def lifespan(_: FastAPI):
     get_token_verifier()
     yield
-      
+
+
 app = FastAPI(
     title=settings.app_name,
     version="0.4.0",
@@ -34,12 +35,12 @@ app.add_middleware(
 
 @app.exception_handler(Conflict)
 async def conflict_handler(_: Request, exc: Conflict) -> JSONResponse:
-    return JSONResponse(
-        status_code=409, content={"detail": exc.message, "blockers": exc.blockers}
-    )
+    return JSONResponse(status_code=409, content={"detail": exc.message, "blockers": exc.blockers})
+
 
 @app.exception_handler(PermissionDenied)
 async def permission_denied_handler(_: Request, exc: PermissionDenied) -> JSONResponse:
     return JSONResponse(status_code=403, content={"detail": exc.message})
+
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)

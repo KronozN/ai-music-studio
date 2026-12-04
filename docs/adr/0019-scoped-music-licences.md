@@ -14,10 +14,13 @@ of terms, so one licence record can silently vouch for both the work and the rec
 - `license_evidence`: `applies_to` is COMPOSITION, RECORDING or BOTH. Evidence must cover each scope.
 - `approvals`: one row per reviewer decision, including revoke (to REJECTED, reason mandatory).
   `rights_events` remains the audit log. The render manifest references the approval row.
-- Migration 0005 backfills each track's old values into both scopes as PENDING, never APPROVED.
-  Old tables are dropped in a later migration, after the pages have moved.
+- Migration 0005 creates the tables; 0006 copies legacy rights into both scopes. Evidence becomes
+  BOTH. Previously APPROVED tracks move to PENDING_REVIEW with a `REVIEW_REQUIRED_BY_MIGRATION`
+  audit event, so no approval survives the model change. The all-zero UUID marks "no verified
+  actor" (legacy rows and the migration itself). Old tables are dropped in a later migration.
 - Territory and Content ID conditions are recorded, not gated (revisit if policy changes).
 
 ## Consequences
 - Every existing track must be re-reviewed after migration (intended).
 - The rights API and generated types change; the Rights and Music library pages move with them.
+
