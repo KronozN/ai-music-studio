@@ -1034,8 +1034,8 @@ before each production and publication.
 
 ## Project status
 
-**Status:** Architecture and implementation plan defined\
-**Current milestone:** Repository foundation and MVP preparation\
+**Status:** Foundation complete (Phases 0 and 1); rights register to the README standard in design
+**Current milestone:** Phase 2, rights register
 **Initial target:** One reviewable 30-minute music video with
 track-level provenance and rights records
 
