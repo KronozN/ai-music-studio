@@ -79,13 +79,29 @@ describe("useCreatePlaylist", () => {
 describe("useApiHealth", () => {
   it("fails fast instead of retrying, even for an unreachable API", async () => {
     vi.mocked(api.health).mockRejectedValue(new ApiError("down", 0));
-
-    const { result } = renderHook(() => useApiHealth(), {
-      wrapper: wrapperFor(makeQueryClient()),
+    const client = makeQueryClient();
+    // If the hook ever retried, retries would be instant here and the call count would show it.
+    client.setDefaultOptions({
+      queries: { ...client.getDefaultOptions().queries, retryDelay: 0 },
     });
+
+    const { result } = renderHook(() => useApiHealth(), { wrapper: wrapperFor(client) });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(api.health).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks again each time the dashboard opens, inside the default cache window", async () => {
+    vi.mocked(api.health).mockResolvedValue({ status: "ready" });
+    const client = makeQueryClient();
+
+    const first = renderHook(() => useApiHealth(), { wrapper: wrapperFor(client) });
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+    first.unmount();
+
+    const second = renderHook(() => useApiHealth(), { wrapper: wrapperFor(client) });
+    await waitFor(() => expect(api.health).toHaveBeenCalledTimes(2));
+    second.unmount();
   });
 });
 

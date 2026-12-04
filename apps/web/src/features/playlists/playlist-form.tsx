@@ -27,13 +27,14 @@ export function PlaylistForm() {
   });
 
     const submit = handleSubmit(async (values) => {
-    try {
-      await create.mutateAsync(toPlaylistCreate(values));
+      const payload = toPlaylistCreate(values);
+      try {
+        await create.mutateAsync(payload);
+      } catch {
+        return; // The failure is shown from create.error below.
+      }
       reset({ name: "", genres: values.genres, durationMinutes: values.durationMinutes });
-    } catch {
-      // The failure is shown from create.error below.
-    }
-  });
+    });
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     // A second click before the first request returns must not create a duplicate.

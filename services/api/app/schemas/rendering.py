@@ -39,7 +39,7 @@ class ManifestItem(BaseModel):
     title: str
     position: int
     approval_event_id: int | None = None
-    self_approved: bool = False  # default covers requests created before Step 1.6
+    self_approved: bool | None = None  # default covers requests created before Step 1.6
     
 class RenderRequestRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)

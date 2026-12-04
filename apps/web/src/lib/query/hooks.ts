@@ -23,5 +23,6 @@ export function useApiHealth() {
     queryKey: queryKeys.health,
     queryFn: () => api.health(),
     retry: false, // the dashboard wants a quick answer, not a retry loop
+    staleTime: 0, // always check the API when the dashboard opens
   });
 }
