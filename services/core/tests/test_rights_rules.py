@@ -44,4 +44,6 @@ def test_missing_evidence_is_reported():
 def test_licence_expiry_boundary():
     track = make_track(licence_expires_on=date(2029, 12, 31))
     assert unmet_requirements(track, today=date(2029, 12, 31)) == []
-    assert any("expired" in m for m in unmet_requirements(track, today=date(2030, 1, 1)))
+    assert any(
+        "expired" in m for m in unmet_requirements(track, today=date(2030, 1, 1))
+    )

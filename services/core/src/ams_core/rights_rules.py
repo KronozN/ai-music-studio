@@ -32,7 +32,9 @@ def unmet_requirements(track: Any, today: date | None = None) -> list[str]:
     if r.youtube_use_allowed is not True:
         unmet.append("YouTube use is not confirmed.")
     if track.source_type in TERMS_REQUIRED and not (r.licence_terms_ref or "").strip():
-        unmet.append("A licence or provider-terms reference is required for this source type.")
+        unmet.append(
+            "A licence or provider-terms reference is required for this source type."
+        )
     if r.attribution_required and not (r.attribution_text or "").strip():
         unmet.append("Attribution is required but no attribution text is recorded.")
     if not track.evidence:
