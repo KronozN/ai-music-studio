@@ -35,7 +35,9 @@ def test_only_owner_and_publisher_can_publish(role):
 
 @pytest.mark.parametrize("role", ALL_ROLES)
 def test_render_requests_are_for_owner_producer_and_publisher(role):
-    assert can(role, Permission.REQUEST_RENDER) == (role in {"OWNER", "PRODUCER", "PUBLISHER"})
+    assert can(role, Permission.REQUEST_RENDER) == (
+        role in {"OWNER", "PRODUCER", "PUBLISHER"}
+    )
 
 
 def test_unknown_role_gets_nothing():

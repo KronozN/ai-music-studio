@@ -8,17 +8,17 @@ TODAY = date(2026, 12, 4)
 
 
 def licence(scope, **overrides):
-    values = dict(
-        scope=scope,
-        basis="PROVIDER_TERMS",
-        commercial_use_allowed=True,
-        youtube_use_allowed=True,
-        attribution_required=False,
-        attribution_text=None,
-        terms_ref="Provider terms v3",
-        valid_from=None,
-        valid_until=None,
-    )
+    values = {
+        "scope": scope,
+        "basis": "PROVIDER_TERMS",
+        "commercial_use_allowed": True,
+        "youtube_use_allowed": True,
+        "attribution_required": False,
+        "attribution_text": None,
+        "terms_ref": "Provider terms v3",
+        "valid_from": None,
+        "valid_until": None,
+    }
     values.update(overrides)
     return NS(**values)
 
@@ -139,9 +139,7 @@ def test_licence_not_yet_valid_blocks():
 
 
 def test_valid_from_today_is_allowed():
-    t = track(
-        licences=[licence("COMPOSITION", valid_from=TODAY), licence("RECORDING")]
-    )
+    t = track(licences=[licence("COMPOSITION", valid_from=TODAY), licence("RECORDING")])
     assert problems(t) == []
 
 
