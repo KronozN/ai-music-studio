@@ -29,7 +29,7 @@ export default function MusicLibraryPage() {
     };
   }, []);
 
-  async function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.SyntheticEvent) {
     event.preventDefault();
     setSaving(true);
     setError(null);

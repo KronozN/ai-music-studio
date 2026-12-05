@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, type FormEvent } from "react";
+import { useRef, type SyntheticEvent } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,7 @@ export function EvidenceForm({ trackId }: { trackId: string }) {
     }
   });
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
     // A second click before the first request returns must not add the evidence twice.
     if (inFlight.current) {
       event.preventDefault();

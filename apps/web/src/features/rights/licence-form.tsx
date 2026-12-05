@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, type FormEvent, type ReactNode } from "react";
+import { useRef, type SyntheticEvent, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -89,7 +89,7 @@ export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormPro
     }
   });
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
     // A second click before the first request returns must not save twice.
     if (inFlight.current) {
       event.preventDefault();

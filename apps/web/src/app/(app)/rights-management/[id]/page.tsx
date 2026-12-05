@@ -12,7 +12,7 @@ import {
   type TrackDetail,
 } from "@/lib/api";
 import { StatusBadge } from "@/components/status-badge";
-import { LicenceForm } from "@/features/rights/licence-form.test";
+import { LicenceForm } from "@/features/rights/licence-form";
 import {
   LICENCE_SCOPES,
   type LicencePayload,
