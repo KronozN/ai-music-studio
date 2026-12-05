@@ -19,6 +19,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 const detail = { id: "t1", title: "Quiet morning", rights_status: "APPROVED" } as unknown as TrackDetail;
+const licence = { basis: "OWNEDE", attribution_required: false, territory:"WORLDWIDE" } as const;
 
 function setup() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -50,10 +51,10 @@ describe("track hooks", () => {
 
     const { result } = renderHook(() => useUpdateLicence("t1"), { wrapper });
     await act(async () => {
-      await result.current.mutateAsync({ scope: "RECORDING", payload: { basis: "OWNED" } });
+      await result.current.mutateAsync({ scope: "RECORDING", payload: licence });
     });
 
-    expect(api.updateLicence).toHaveBeenCalledWith("t1", "RECORDING", { basis: "OWNED" });
+    expect(api.updateLicence).toHaveBeenCalledWith("t1", "RECORDING", licence);
     expect(queryClient.getQueryData(queryKeys.track("t1"))).toEqual(updated);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.tracks, exact: true });
   });
