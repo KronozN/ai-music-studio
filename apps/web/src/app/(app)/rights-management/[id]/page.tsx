@@ -125,6 +125,29 @@ export default function TrackRightsPage() {
       </section>
 
       <section className={card}>
+        <h2 className="font-semibold">Approvals</h2>
+        <ul className="mt-3 space-y-2 text-sm">
+          {track.approvals.length === 0 && <li className="text-neutral-500">No decisions yet.</li>}
+          {[...track.approvals]
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            .map((approval) => (
+              <li key={approval.id} className="rounded-lg bg-neutral-800/60 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={approval.decision} />
+                  <span className="text-xs text-neutral-400">
+                    {approval.decided_by} · {new Date(approval.created_at).toLocaleString()}
+                  </span>
+                  {approval.self_approved && (
+                    <span className="text-xs text-amber-300">self-approved</span>
+                  )}
+                </div>
+                {approval.comments && <p className="mt-2 text-neutral-300">{approval.comments}</p>}
+              </li>
+            ))}
+        </ul>
+      </section>
+
+      <section className={card}>
         <h2 className="font-semibold">Audit trail</h2>
         <ul className="mt-3 space-y-2 text-xs text-neutral-300">
           {[...track.events].reverse().map((event) => (

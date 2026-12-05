@@ -68,7 +68,16 @@ const track = {
       comments: null,
     },
   ],
-  approvals: [],
+    approvals: [
+    {
+      id: 1,
+      decision: "APPROVED",
+      decided_by: "bo@example.com",
+      created_at: "2026-12-03T00:00:00Z",
+      self_approved: true,
+      comments: "Terms look fine",
+    },
+  ],
 };
 
 function renderPage() {
@@ -98,6 +107,8 @@ describe("TrackRightsPage", () => {
     expect(screen.getByRole("heading", { name: "Recording licence" })).toBeInTheDocument();
     expect(screen.getByText("Terms capture")).toBeInTheDocument();
     expect(screen.getByText("RIGHTS EDITED")).toBeInTheDocument();
+    expect(screen.getByText("Terms look fine")).toBeInTheDocument();
+    expect(screen.getByText(/self-approved/)).toBeInTheDocument();
   });
 
   it("lets an editor save each licence and add evidence", async () => {
