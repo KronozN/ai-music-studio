@@ -11,12 +11,11 @@ from app.main import app
 API = "/api/v1"
 PLAYLIST = {"name": "Autumn focus", "genres": ["Lo-fi"], "target_duration_minutes": 45}
 TRACK = {"title": "Quiet morning", "source_type": "AI_GENERATED"}
-RIGHTS = {
-    "composition_basis": "OWNED",
-    "recording_basis": "OWNED",
+LICENCE = {
+    "basis": "OWNED",
     "commercial_use_allowed": True,
     "youtube_use_allowed": True,
-    "licence_terms_ref": "Owned outright",
+    "terms_ref": "Owned outright",
 }
 PUBLIC_PATHS = {f"{API}/health/live", f"{API}/health/ready"}
 
@@ -65,15 +64,16 @@ def test_other_users_cannot_touch_a_track(client, make_client):
     track_id = create_track(client)
     attempts = [
         intruder.get(f"{API}/tracks/{track_id}"),
-        intruder.put(f"{API}/tracks/{track_id}/rights", json=RIGHTS),
+        intruder.put(f"{API}/tracks/{track_id}/licences/COMPOSITION", json=LICENCE),
         intruder.post(
             f"{API}/tracks/{track_id}/evidence",
-            json={"kind": "OTHER", "description": "d", "reference": "r"},
+            json={"kind": "OTHER", "description": "d", "reference": "r", "applies_to": "BOTH"},
         ),
         intruder.post(f"{API}/tracks/{track_id}/rights/submit"),
         intruder.post(f"{API}/tracks/{track_id}/rights/decision", json={"decision": "APPROVED"}),
+        intruder.post(f"{API}/tracks/{track_id}/rights/revoke", json={"reason": "x"}),
     ]
-    assert [r.status_code for r in attempts] == [404] * 5
+    assert [r.status_code for r in attempts] == [404] * 6
 
     events = client.get(f"{API}/tracks/{track_id}").json()["events"]
     assert [e["event"] for e in events] == ["CREATED"]  # nothing was changed

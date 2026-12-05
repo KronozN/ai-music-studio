@@ -3,6 +3,7 @@ from typing import Literal
 from uuid import UUID
 
 from ams_core.enums import EvidenceKind, RightsBasis, RightsStatus, SourceType
+from ams_core.licences import EvidenceCoverage, LicenceScope
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -45,17 +46,34 @@ class TrackRead(BaseModel):
     created_at: UtcDatetime
 
 
-class RightsUpdate(BaseModel):
-    composition_basis: RightsBasis
-    recording_basis: RightsBasis
+class LicenceUpdate(BaseModel):
+    """One scope's licence: the composition or the recording, never both at once."""
+
+    basis: RightsBasis
+    rights_holder: str | None = Field(default=None, max_length=200)
+    source_ref: str | None = Field(default=None, max_length=2000)
+    acquired_on: date | None = None
+    terms_version: str | None = Field(default=None, max_length=100)
+    terms_ref: str | None = Field(default=None, max_length=500)
     commercial_use_allowed: bool | None = None
     youtube_use_allowed: bool | None = None
     attribution_required: bool = False
     attribution_text: str | None = Field(default=None, max_length=1000)
-    licence_terms_ref: str | None = Field(default=None, max_length=500)
-    licence_expires_on: date | None = None
+    restrictions: str | None = Field(default=None, max_length=2000)
+    territory: str = Field(default="WORLDWIDE", max_length=100)
+    valid_from: date | None = None
+    valid_until: date | None = None
+    content_id_conditions: str | None = Field(default=None, max_length=2000)
 
-    @field_validator("attribution_text", "licence_terms_ref")
+    @field_validator(
+        "rights_holder",
+        "source_ref",
+        "terms_version",
+        "terms_ref",
+        "attribution_text",
+        "restrictions",
+        "content_id_conditions",
+    )
     @classmethod
     def blank_to_none(cls, value: str | None) -> str | None:
         if value is None:
@@ -63,22 +81,45 @@ class RightsUpdate(BaseModel):
         value = value.strip()
         return value or None
 
+    @field_validator("territory")
+    @classmethod
+    def territory_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("territory must not be blank")
+        return value
 
-class RightsRead(BaseModel):
+    @model_validator(mode="after")
+    def validity_range_is_ordered(self) -> "LicenceUpdate":
+        if self.valid_from and self.valid_until and self.valid_until < self.valid_from:
+            raise ValueError("valid_until must not be before valid_from")
+        return self
+
+
+class LicenceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    composition_basis: RightsBasis
-    recording_basis: RightsBasis
+    scope: LicenceScope
+    basis: RightsBasis
+    rights_holder: str | None
+    source_ref: str | None
+    acquired_on: date | None
+    terms_version: str | None
+    terms_ref: str | None
     commercial_use_allowed: bool | None
     youtube_use_allowed: bool | None
     attribution_required: bool
     attribution_text: str | None
-    licence_terms_ref: str | None
-    licence_expires_on: date | None
+    restrictions: str | None
+    territory: str
+    valid_from: date | None
+    valid_until: date | None
+    content_id_conditions: str | None
     updated_at: UtcDatetime
 
 
 class EvidenceCreate(BaseModel):
+    applies_to: EvidenceCoverage
     kind: EvidenceKind
     description: str = Field(min_length=1, max_length=500)
     reference: str = Field(min_length=1, max_length=2000)
@@ -88,6 +129,7 @@ class EvidenceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    applies_to: EvidenceCoverage
     kind: EvidenceKind
     description: str
     reference: str
@@ -108,20 +150,43 @@ class EventRead(BaseModel):
     created_at: UtcDatetime
 
 
+class ApprovalRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    decision: Literal["APPROVED", "REJECTED", "REVOKED"]
+    decided_by: str
+    comments: str | None
+    self_approved: bool
+    created_at: UtcDatetime
+
+
 class TrackDetail(TrackRead):
-    rights: RightsRead
+    licences: list[LicenceRead]
     evidence: list[EvidenceRead]
     events: list[EventRead]
+    approvals: list[ApprovalRead]
     unmet_requirements: list[str] = []
 
 
 class DecisionRequest(BaseModel):
     decision: Literal["APPROVED", "REJECTED"]
     comments: str | None = Field(default=None, max_length=2000)
-    self_approved: bool = False
 
     @model_validator(mode="after")
     def rejection_needs_reason(self) -> "DecisionRequest":
         if self.decision == "REJECTED" and not (self.comments or "").strip():
             raise ValueError("comments are required when rejecting")
         return self
+
+
+class RevokeRequest(BaseModel):
+    reason: str = Field(max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_required(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("a reason is required to revoke an approval")
+        return value

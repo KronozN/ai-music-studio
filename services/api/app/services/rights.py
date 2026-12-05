@@ -1,12 +1,13 @@
 from uuid import UUID
 
 from ams_core.enums import RightsStatus
+from ams_core.licences import LicenceScope
 from ams_core.rights_rules import unmet_requirements
 from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
-from app.models import RightsEvent, RightsEvidence, Track, TrackRights
-from app.schemas import EvidenceCreate, RightsUpdate, TrackCreate
+from app.models import Approval, LicenseEvidence, MusicLicense, RightsEvent, Track
+from app.schemas import EvidenceCreate, LicenceUpdate, TrackCreate
 from app.services import workspaces
 from app.services.errors import Conflict, PermissionDenied
 
@@ -51,11 +52,49 @@ def _log(track: Track, event: str, actor: AuthUser, comments: str | None) -> Non
     _record(track, event, track.rights_status, track.rights_status, actor, comments)
 
 
+def _decision(
+    track: Track,
+    decision: str,
+    actor: AuthUser,
+    comments: str | None,
+    self_approved: bool = False,
+) -> None:
+    track.approvals.append(
+        Approval(
+            workspace_id=track.workspace_id,
+            decision=decision,
+            decided_by=actor.label,
+            decided_by_id=actor.id,
+            comments=comments,
+            self_approved=self_approved,
+        )
+    )
+
+
 def _latest_submitter_id(track: Track) -> UUID | None:
     for event in reversed(track.events):
         if event.event == "SUBMITTED":
             return event.actor_id
     return None
+
+
+def _new_licence(workspace_id: UUID, scope: LicenceScope) -> MusicLicense:
+    return MusicLicense(
+        workspace_id=workspace_id,
+        scope=scope.value,
+        basis="UNKNOWN",
+        attribution_required=False,
+        territory="WORLDWIDE",
+    )
+
+
+def _licence(track: Track, scope: LicenceScope) -> MusicLicense:
+    for item in track.licences:
+        if item.scope == scope.value:
+            return item
+    item = _new_licence(track.workspace_id, scope)
+    track.licences.append(item)
+    return item
 
 
 def create_track(db: Session, workspace_id: UUID, data: TrackCreate, actor: AuthUser) -> Track:
@@ -67,12 +106,7 @@ def create_track(db: Session, workspace_id: UUID, data: TrackCreate, actor: Auth
         source_url=str(data.source_url) if data.source_url else None,
         duration_seconds=data.duration_seconds,
         rights_status=RightsStatus.PENDING.value,
-        rights=TrackRights(
-            workspace_id=workspace_id,
-            composition_basis="UNKNOWN",
-            recording_basis="UNKNOWN",
-            attribution_required=False,
-        ),
+        licences=[_new_licence(workspace_id, scope) for scope in LicenceScope],
     )
     _record(track, "CREATED", None, RightsStatus.PENDING.value, actor, None)
     db.add(track)
@@ -81,20 +115,21 @@ def create_track(db: Session, workspace_id: UUID, data: TrackCreate, actor: Auth
     return track
 
 
-def update_rights(db: Session, track: Track, data: RightsUpdate, actor: AuthUser) -> Track:
-    r = track.rights
+def update_licence(
+    db: Session, track: Track, scope: LicenceScope, data: LicenceUpdate, actor: AuthUser
+) -> Track:
+    licence = _licence(track, scope)
     values = data.model_dump()
-    values["composition_basis"] = data.composition_basis.value
-    values["recording_basis"] = data.recording_basis.value
+    values["basis"] = data.basis.value
 
-    changed = [k for k, v in values.items() if getattr(r, k) != v]
+    changed = [key for key, value in values.items() if getattr(licence, key) != value]
     if not changed:
         return track  # an identical save must not invalidate an approval
 
     for key in changed:
-        setattr(r, key, values[key])
+        setattr(licence, key, values[key])
 
-    note = f"Changed: {', '.join(changed)}"
+    note = f"{scope.value.title()} licence changed: {', '.join(changed)}"
     if track.rights_status == RightsStatus.APPROVED.value:
         _transition(track, RightsStatus.PENDING_REVIEW, "INVALIDATED_BY_EDIT", actor, note)
     elif track.rights_status == RightsStatus.REJECTED.value:
@@ -109,8 +144,9 @@ def update_rights(db: Session, track: Track, data: RightsUpdate, actor: AuthUser
 
 def add_evidence(db: Session, track: Track, data: EvidenceCreate, actor: AuthUser) -> Track:
     track.evidence.append(
-        RightsEvidence(
+        LicenseEvidence(
             workspace_id=track.workspace_id,
+            applies_to=data.applies_to.value,
             kind=data.kind.value,
             description=data.description,
             reference=data.reference,
@@ -118,7 +154,12 @@ def add_evidence(db: Session, track: Track, data: EvidenceCreate, actor: AuthUse
             added_by_id=actor.id,
         )
     )
-    _log(track, "EVIDENCE_ADDED", actor, f"{data.kind.value}: {data.description}")
+    _log(
+        track,
+        "EVIDENCE_ADDED",
+        actor,
+        f"{data.applies_to.value} / {data.kind.value}: {data.description}",
+    )
     db.commit()
     db.refresh(track)
     return track
@@ -162,9 +203,22 @@ def decide(
         _transition(
             track, RightsStatus.APPROVED, "APPROVED", actor, comments, self_approved=self_review
         )
+        _decision(track, "APPROVED", actor, comments, self_approved=self_review)
     else:
         _transition(track, RightsStatus.REJECTED, "REJECTED", actor, comments)
+        _decision(track, "REJECTED", actor, comments)
 
+    db.commit()
+    db.refresh(track)
+    return track
+
+
+def revoke(db: Session, track: Track, actor: AuthUser, reason: str) -> Track:
+    """Withdraw an approval. Safe direction, so no four-eyes rule; the reason is mandatory."""
+    if track.rights_status != RightsStatus.APPROVED.value:
+        raise Conflict(f"Only APPROVED tracks can be revoked (current: {track.rights_status}).")
+    _transition(track, RightsStatus.REJECTED, "REVOKED", actor, reason)
+    _decision(track, "REVOKED", actor, reason)
     db.commit()
     db.refresh(track)
     return track

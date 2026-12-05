@@ -17,13 +17,18 @@ class LicenceScope(StrEnum):
     RECORDING = "RECORDING"
 
 
-EVIDENCE_BOTH = "BOTH"
+class EvidenceCoverage(StrEnum):
+    COMPOSITION = "COMPOSITION"
+    RECORDING = "RECORDING"
+    BOTH = "BOTH"
+
+
 TERMS_REQUIRED = {SourceType.AI_GENERATED.value, SourceType.LICENSED.value}
 _LABEL = {LicenceScope.COMPOSITION: "Composition", LicenceScope.RECORDING: "Recording"}
 
 
 def _covers(applies_to: str, scope: LicenceScope) -> bool:
-    return applies_to in (scope.value, EVIDENCE_BOTH)
+    return applies_to in (scope.value, EvidenceCoverage.BOTH.value)
 
 
 def _scope_problems(

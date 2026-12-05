@@ -21,11 +21,12 @@ def test_exported_openapi_is_current():
 def test_render_manifest_is_fully_typed_in_the_schema():
     schemas = json.loads(render_schema())["components"]["schemas"]
     assert set(schemas["ManifestItem"]["properties"]) == {
-        "track_id",
-        "title",
-        "position",
+        "approval_id",
         "approval_event_id",
+        "position",
         "self_approved",
+        "title",
+        "track_id",
     }
     manifest = schemas["RenderRequestRead"]["properties"]["manifest"]
     assert manifest["items"] == {"$ref": "#/components/schemas/ManifestItem"}
@@ -35,9 +36,7 @@ def test_a_manifest_from_before_step_1_6_still_loads(client, engine):
     """Old render requests have no self_approved key. They must still serialise."""
     playlist_id = client.post(f"{API}/playlists", json=PLAYLIST).json()["id"]
     workspace_id = client.get(f"{API}/me").json()["workspace"]["id"]
-    legacy = [
-        {"track_id": str(uuid.uuid4()), "title": "Old", "position": 1, "approval_event_id": None}
-    ]
+    legacy = [{"track_id": str(uuid.uuid4()), "title": "Old", "position": 1, "approval_id": None}]
     with engine.begin() as conn:
         conn.execute(
             text(

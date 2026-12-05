@@ -1,6 +1,7 @@
 import uuid
 from datetime import date, datetime
 
+from ams_core.licences import earliest_expiry
 from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -20,19 +21,13 @@ class Track(Base):
     rights_status: Mapped[str] = mapped_column(String(20), default="PENDING", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
-    rights: Mapped["TrackRights"] = relationship(
-        back_populates="track", uselist=False, cascade="all, delete-orphan", lazy="selectin"
-    )
-    evidence: Mapped[list["RightsEvidence"]] = relationship(
-        order_by="RightsEvidence.id", cascade="all, delete-orphan", lazy="selectin"
-    )
     events: Mapped[list["RightsEvent"]] = relationship(
         order_by="RightsEvent.id", cascade="all, delete-orphan", lazy="selectin"
     )
     licences: Mapped[list["MusicLicense"]] = relationship(
         order_by="MusicLicense.scope", cascade="all, delete-orphan", lazy="selectin"
     )
-    licence_evidence: Mapped[list["LicenseEvidence"]] = relationship(
+    evidence: Mapped[list["LicenseEvidence"]] = relationship(
         order_by="LicenseEvidence.id", cascade="all, delete-orphan", lazy="selectin"
     )
     approvals: Mapped[list["Approval"]] = relationship(
@@ -42,14 +37,9 @@ class Track(Base):
 
     @property
     def effective_rights_status(self) -> str:
-        """Stored status, except an approved track whose licence has lapsed is EXPIRED."""
-        r = self.rights
-        if (
-            self.rights_status == "APPROVED"
-            and r is not None
-            and r.licence_expires_on is not None
-            and r.licence_expires_on < date.today()
-        ):
+        """Stored status, except an approved track with a lapsed licence is EXPIRED."""
+        expiry = earliest_expiry(self)
+        if self.rights_status == "APPROVED" and expiry is not None and expiry < date.today():
             return "EXPIRED"
         return self.rights_status
 
@@ -70,7 +60,6 @@ class TrackRights(Base):
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )
 
-    track: Mapped["Track"] = relationship(back_populates="rights")
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
 
 
