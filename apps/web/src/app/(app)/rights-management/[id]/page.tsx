@@ -12,15 +12,19 @@ import {
   type TrackDetail,
 } from "@/lib/api";
 import { StatusBadge } from "@/components/status-badge";
-import { LicenceForm } from "@/features/rights/licence-form";
+import { LicenceForm } from "@/features/rights/licence-form.test";
 import {
   LICENCE_SCOPES,
   type LicencePayload,
 } from "@/features/rights/licence-schema";
 
 const KINDS: EvidenceKind[] = [
-  "LICENCE_DOCUMENT", "PROVIDER_TERMS_SNAPSHOT", "PURCHASE_RECEIPT",
-  "SOURCE_PAGE", "CORRESPONDENCE", "OTHER",
+  "LICENCE_DOCUMENT",
+  "PROVIDER_TERMS_SNAPSHOT",
+  "PURCHASE_RECEIPT",
+  "SOURCE_PAGE",
+  "CORRESPONDENCE",
+  "OTHER",
 ];
 const COVERAGE: EvidenceCoverage[] = ["COMPOSITION", "RECORDING", "BOTH"];
 const COVERAGE_LABELS: Record<EvidenceCoverage, string> = {
@@ -44,7 +48,10 @@ const secondary =
 export default function TrackRightsPage() {
   const { id } = useParams<{ id: string }>();
   const [track, setTrack] = useState<TrackDetail | null>(null);
-  const [problem, setProblem] = useState<{ message: string; blockers: string[] } | null>(null);
+  const [problem, setProblem] = useState<{
+    message: string;
+    blockers: string[];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [evKind, setEvKind] = useState<EvidenceKind>("PROVIDER_TERMS_SNAPSHOT");
   const [evAppliesTo, setEvAppliesTo] = useState<EvidenceCoverage>("BOTH");
@@ -97,9 +104,8 @@ export default function TrackRightsPage() {
     }
   }
 
-  const saveLicence =
-    (scope: LicenceScope) => (payload: LicencePayload) =>
-      run(() => api.updateLicence(id, scope, payload));
+  const saveLicence = (scope: LicenceScope) => (payload: LicencePayload) =>
+    run(() => api.updateLicence(id, scope, payload));
 
   const addEvidence = () =>
     void run(async () => {
@@ -129,7 +135,9 @@ export default function TrackRightsPage() {
 
   if (!track) {
     return problem ? (
-      <p role="alert" className="text-sm text-red-400">{problem.message}</p>
+      <p role="alert" className="text-sm text-red-400">
+        {problem.message}
+      </p>
     ) : (
       <p className="text-sm text-neutral-500">Loading…</p>
     );
@@ -140,22 +148,32 @@ export default function TrackRightsPage() {
   return (
     <div className="max-w-3xl space-y-8">
       <div>
-        <Link href="/rights-management" className="text-xs text-violet-300 hover:underline">
+        <Link
+          href="/rights-management"
+          className="text-xs text-violet-300 hover:underline"
+        >
           ← All tracks
         </Link>
         <div className="mt-2 flex items-center gap-3">
           <h1 className="text-2xl font-semibold">{track.title}</h1>
           <StatusBadge status={track.effective_rights_status} />
         </div>
-        <p className="mt-1 text-xs text-neutral-400">{track.source_type.replace("_", " ")}</p>
+        <p className="mt-1 text-xs text-neutral-400">
+          {track.source_type.replace("_", " ")}
+        </p>
       </div>
 
       {problem && (
-        <div role="alert" className="rounded-xl border border-red-400/30 bg-red-400/5 p-4 text-sm">
+        <div
+          role="alert"
+          className="rounded-xl border border-red-400/30 bg-red-400/5 p-4 text-sm"
+        >
           <p className="font-medium text-red-300">{problem.message}</p>
           {problem.blockers.length > 0 && (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-red-200">
-              {problem.blockers.map((b) => <li key={b}>{b}</li>)}
+              {problem.blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
             </ul>
           )}
         </div>
@@ -164,10 +182,14 @@ export default function TrackRightsPage() {
       <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
         <h2 className="font-semibold">Checklist</h2>
         {track.unmet_requirements.length === 0 ? (
-          <p className="mt-2 text-sm text-emerald-300">All requirements are met.</p>
+          <p className="mt-2 text-sm text-emerald-300">
+            All requirements are met.
+          </p>
         ) : (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-200">
-            {track.unmet_requirements.map((u) => <li key={u}>{u}</li>)}
+            {track.unmet_requirements.map((u) => (
+              <li key={u}>{u}</li>
+            ))}
           </ul>
         )}
       </section>
@@ -182,7 +204,8 @@ export default function TrackRightsPage() {
             <h2 className="font-semibold">{SCOPE_TITLES[scope]} licence</h2>
             <p className="mt-1 text-xs text-neutral-400">
               Editing an approved track sends it back to review.
-              {licence && ` Last updated ${new Date(licence.updated_at).toLocaleString()}.`}
+              {licence &&
+                ` Last updated ${new Date(licence.updated_at).toLocaleString()}.`}
             </p>
             <LicenceForm
               key={`${scope}:${licence?.updated_at ?? "new"}`}
@@ -198,32 +221,60 @@ export default function TrackRightsPage() {
       <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
         <h2 className="font-semibold">Evidence</h2>
         <ul className="mt-3 space-y-2 text-sm">
-          {track.evidence.length === 0 && <li className="text-neutral-500">None attached.</li>}
+          {track.evidence.length === 0 && (
+            <li className="text-neutral-500">None attached.</li>
+          )}
           {track.evidence.map((e) => (
             <li key={e.id} className="rounded-lg bg-neutral-800/60 p-3">
               <p>{e.description}</p>
               <p className="mt-1 break-all text-xs text-neutral-400">
-                {e.kind.replace(/_/g, " ")} · {COVERAGE_LABELS[e.applies_to]} · {e.reference} · added by {e.added_by}
+                {e.kind.replace(/_/g, " ")} · {COVERAGE_LABELS[e.applies_to]} ·{" "}
+                {e.reference} · added by {e.added_by}
               </p>
             </li>
           ))}
         </ul>
         <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <select className={field} value={evKind}
-            onChange={(e) => setEvKind(e.target.value as EvidenceKind)}>
-            {KINDS.map((k) => <option key={k} value={k}>{k.replace(/_/g, " ")}</option>)}
+          <select
+            className={field}
+            value={evKind}
+            onChange={(e) => setEvKind(e.target.value as EvidenceKind)}
+          >
+            {KINDS.map((k) => (
+              <option key={k} value={k}>
+                {k.replace(/_/g, " ")}
+              </option>
+            ))}
           </select>
-          <select className={field} value={evAppliesTo}
-            onChange={(e) => setEvAppliesTo(e.target.value as EvidenceCoverage)}>
-            {COVERAGE.map((c) => <option key={c} value={c}>{COVERAGE_LABELS[c]}</option>)}
+          <select
+            className={field}
+            value={evAppliesTo}
+            onChange={(e) => setEvAppliesTo(e.target.value as EvidenceCoverage)}
+          >
+            {COVERAGE.map((c) => (
+              <option key={c} value={c}>
+                {COVERAGE_LABELS[c]}
+              </option>
+            ))}
           </select>
-          <input className={field} placeholder="Description" value={evDesc}
-            onChange={(e) => setEvDesc(e.target.value)} />
-          <input className={field} placeholder="URL or storage path" value={evRef}
-            onChange={(e) => setEvRef(e.target.value)} />
+          <input
+            className={field}
+            placeholder="Description"
+            value={evDesc}
+            onChange={(e) => setEvDesc(e.target.value)}
+          />
+          <input
+            className={field}
+            placeholder="URL or storage path"
+            value={evRef}
+            onChange={(e) => setEvRef(e.target.value)}
+          />
         </div>
-        <button className={`${secondary} mt-3`} disabled={busy || !evDesc.trim() || !evRef.trim()}
-          onClick={addEvidence}>
+        <button
+          className={`${secondary} mt-3`}
+          disabled={busy || !evDesc.trim() || !evRef.trim()}
+          onClick={addEvidence}
+        >
           Add evidence
         </button>
       </section>
@@ -231,22 +282,42 @@ export default function TrackRightsPage() {
       <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
         <h2 className="font-semibold">Review</h2>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button className={primary} disabled={busy || status !== "PENDING"} onClick={submit}>
+          <button
+            className={primary}
+            disabled={busy || status !== "PENDING"}
+            onClick={submit}
+          >
             Submit for review
           </button>
         </div>
         <div className="mt-4">
-          <label className={label}>Reviewer comments (required to reject)</label>
-          <textarea className={field} rows={2} value={comments}
-            onChange={(e) => setComments(e.target.value)} />
+          <label className={label}>
+            Reviewer comments (required to reject)
+          </label>
+          <textarea
+            className={field}
+            rows={2}
+            value={comments}
+            onChange={(e) => setComments(e.target.value)}
+          />
           <div className="mt-3 flex gap-3">
-            <button className={primary} disabled={busy || status !== "PENDING_REVIEW" || !canReview}
-              onClick={() => decide("APPROVED")}>
+            <button
+              className={primary}
+              disabled={busy || status !== "PENDING_REVIEW" || !canReview}
+              onClick={() => decide("APPROVED")}
+            >
               Approve
             </button>
-            <button className={secondary}
-              disabled={busy || status !== "PENDING_REVIEW" || !comments.trim() || !canReview}
-              onClick={() => decide("REJECTED")}>
+            <button
+              className={secondary}
+              disabled={
+                busy ||
+                status !== "PENDING_REVIEW" ||
+                !comments.trim() ||
+                !canReview
+              }
+              onClick={() => decide("REJECTED")}
+            >
               Reject
             </button>
             {!canReview && (
@@ -260,11 +331,17 @@ export default function TrackRightsPage() {
           <div className="mt-4 border-t border-neutral-800 pt-4">
             <label className={label}>Revoke approval (reason required)</label>
             <div className="flex gap-3">
-              <input className={`${field} flex-1`} value={revokeReason}
+              <input
+                className={`${field} flex-1`}
+                value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
-                placeholder="Why is this approval being revoked?" />
-              <button className={secondary} disabled={busy || !revokeReason.trim()}
-                onClick={revoke}>
+                placeholder="Why is this approval being revoked?"
+              />
+              <button
+                className={secondary}
+                disabled={busy || !revokeReason.trim()}
+                onClick={revoke}
+              >
                 Revoke
               </button>
             </div>
@@ -277,12 +354,21 @@ export default function TrackRightsPage() {
         <ul className="mt-3 space-y-2 text-xs text-neutral-300">
           {[...track.events].reverse().map((e) => (
             <li key={e.id}>
-              <span className="text-neutral-500">{new Date(e.created_at).toLocaleString()}</span>
-              {" · "}<strong>{e.event.replace(/_/g, " ")}</strong>
-              {e.from_status !== e.to_status && ` (${e.from_status ?? "–"} → ${e.to_status})`}
+              <span className="text-neutral-500">
+                {new Date(e.created_at).toLocaleString()}
+              </span>
               {" · "}
-              {e.actor}{e.self_approved && <span className="text-amber-300"> · self-approved</span>}
-              {e.comments && <span className="text-neutral-400"> — {e.comments}</span>}
+              <strong>{e.event.replace(/_/g, " ")}</strong>
+              {e.from_status !== e.to_status &&
+                ` (${e.from_status ?? "–"} → ${e.to_status})`}
+              {" · "}
+              {e.actor}
+              {e.self_approved && (
+                <span className="text-amber-300"> · self-approved</span>
+              )}
+              {e.comments && (
+                <span className="text-neutral-400"> — {e.comments}</span>
+              )}
             </li>
           ))}
         </ul>

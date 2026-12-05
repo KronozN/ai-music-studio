@@ -1,271 +1,236 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useRef, type FormEvent, type ReactNode } from "react";
 import { useForm, useWatch } from "react-hook-form";
 
-import type { Licence } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { Licence, LicenceScope } from "@/lib/api";
+import { useUpdateLicence } from "@/lib/query/hooks";
 import {
-  defaultLicenceValues,
+  RIGHTS_BASES,
   licenceFormSchema,
   toFormValues,
   toLicenceUpdate,
-  RIGHTS_BASES,
-  TRI_STATE,
   type LicenceFormValues,
-  type LicencePayload,
-  type LicenceScope,
 } from "./licence-schema";
 
-const field =
+const controlClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm";
-const label = "mb-1 block text-xs text-neutral-400";
+const TITLES: Record<LicenceScope, string> = { COMPOSITION: "Composition", RECORDING: "Recording" };
+const TRI_OPTIONS = [
+  ["unknown", "Not confirmed"],
+  ["yes", "Yes"],
+  ["no", "No"],
+] as const;
 
-const SCOPE_TITLES: Record<LicenceScope, string> = {
-  COMPOSITION: "Composition licence",
-  RECORDING: "Recording licence",
-};
-
-const BASE_LABELS: Record<(typeof RIGHTS_BASES)[number], string> = {
-  UNKNOWN: "Unknown",
-  PUBLIC_DOMAIN: "Public domain",
-  LICENSED: "Licensed",
-  OWNED: "Owned",
-  PROVIDER_TERMS: "Provider terms",
-};
-
-const TRI_LABELS: Record<(typeof TRI_STATE)[number], string> = {
-  unknown: "Not confirmed",
-  yes: "Yes",
-  no: "No",
-};
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
+function Field({
+  id,
+  label,
+  error,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <p role="alert" className="mt-1 text-xs text-red-400">
-      {message}
-    </p>
+    <div className={className}>
+      <Label htmlFor={id} className="mb-1 block text-xs text-neutral-400">
+        {label}
+      </Label>
+      {children}
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
-export function LicenceForm({
-  scope,
-  licence,
-  disabled,
-  onSubmit,
-}: {
+interface LicenceFormProps {
+  trackId: string;
   scope: LicenceScope;
-  licence: Licence | undefined;
-  disabled: boolean;
-  onSubmit: (payload: LicencePayload) => Promise<unknown>;
-}) {
+  licence: Licence;
+  canEdit: boolean;
+}
+
+export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormProps) {
+  const save = useUpdateLicence(trackId);
+  const inFlight = useRef(false);
   const {
     register,
     handleSubmit,
+    reset,
     control,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<LicenceFormValues>({
     resolver: zodResolver(licenceFormSchema),
-    defaultValues: licence ? toFormValues(licence) : defaultLicenceValues,
+    defaultValues: toFormValues(licence),
   });
-  const attributionRequired = useWatch({
-    control,
-    name: "attribution_required",
-  });
+  const attributionRequired = useWatch({ control, name: "attribution_required" });
+
+  const title = TITLES[scope];
+  const id = (name: string) => `${scope.toLowerCase()}-${name}`;
 
   const submit = handleSubmit(async (values) => {
-    await onSubmit(toLicenceUpdate(values));
+    try {
+      const track = await save.mutateAsync({ scope, payload: toLicenceUpdate(values) });
+      const saved = track.licences.find((item) => item.scope === scope);
+      if (saved) reset(toFormValues(saved)); // the form now matches what the server stored
+    } catch {
+      // The failure is shown from save.error below.
+    }
   });
 
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    // A second click before the first request returns must not save twice.
+    if (inFlight.current) {
+      event.preventDefault();
+      return;
+    }
+    inFlight.current = true;
+    void submit(event).finally(() => {
+      inFlight.current = false;
+    });
+  }
+
   return (
-    <form onSubmit={(e) => void submit(e)} className="mt-4 space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={label} htmlFor={`${scope}-basis`}>
-            Rights basis
-          </label>
-          <select id={`${scope}-basis`} className={field} {...register("basis")}>
-            {RIGHTS_BASES.map((b) => (
-              <option key={b} value={b}>
-                {BASE_LABELS[b]}
+    <form onSubmit={onSubmit} noValidate aria-label={`${title} licence`} className="mt-4 space-y-4">
+      <fieldset disabled={!canEdit} className="grid gap-4 sm:grid-cols-2">
+        <Field id={id("basis")} label="Rights basis">
+          <select id={id("basis")} className={controlClass} {...register("basis")}>
+            {RIGHTS_BASES.map((basis) => (
+              <option key={basis} value={basis}>
+                {basis.replace(/_/g, " ")}
               </option>
             ))}
           </select>
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-holder`}>
-            Rights holder
-          </label>
-          <input
-            id={`${scope}-holder`}
-            className={field}
-            {...register("rights_holder")}
-          />
-          <FieldError message={errors.rights_holder?.message} />
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-source-ref`}>
-            Source reference
-          </label>
-          <input
-            id={`${scope}-source-ref`}
-            className={field}
-            {...register("source_ref")}
-          />
-          <FieldError message={errors.source_ref?.message} />
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-acquired-on`}>
-            Acquired on
-          </label>
-          <input
-            id={`${scope}-acquired-on`}
-            type="date"
-            className={field}
-            {...register("acquired_on")}
-          />
-          <FieldError message={errors.acquired_on?.message} />
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-terms-version`}>
-            Terms version
-          </label>
-          <input
-            id={`${scope}-terms-version`}
-            className={field}
-            {...register("terms_version")}
-          />
-          <FieldError message={errors.terms_version?.message} />
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-terms-ref`}>
-            Terms reference
-          </label>
-          <input
-            id={`${scope}-terms-ref`}
-            className={field}
+        </Field>
+        <Field id={id("holder")} label="Rights holder" error={errors.rights_holder?.message}>
+          <Input id={id("holder")} {...register("rights_holder")} />
+        </Field>
+        <Field
+          id={id("source")}
+          label="Source URL or provider asset ID"
+          error={errors.source_ref?.message}
+        >
+          <Input id={id("source")} {...register("source_ref")} />
+        </Field>
+        <Field id={id("acquired")} label="Date acquired" error={errors.acquired_on?.message}>
+          <Input id={id("acquired")} type="date" {...register("acquired_on")} />
+        </Field>
+        <Field
+          id={id("terms-version")}
+          label="Licence terms version"
+          error={errors.terms_version?.message}
+        >
+          <Input id={id("terms-version")} {...register("terms_version")} />
+        </Field>
+        <Field id={id("territory")} label="Territory" error={errors.territory?.message}>
+          <Input id={id("territory")} {...register("territory")} />
+        </Field>
+        <Field
+          id={id("terms-ref")}
+          label="Licence or provider-terms reference"
+          error={errors.terms_ref?.message}
+          className="sm:col-span-2"
+        >
+          <Input
+            id={id("terms-ref")}
+            placeholder="e.g. Provider terms v3, paid plan, captured 2026-11-20"
             {...register("terms_ref")}
           />
-          <FieldError message={errors.terms_ref?.message} />
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-commercial`}>
-            Commercial use allowed
-          </label>
-          <select
-            id={`${scope}-commercial`}
-            className={field}
-            {...register("commercial_use")}
-          >
-            {TRI_STATE.map((v) => (
-              <option key={v} value={v}>
-                {TRI_LABELS[v]}
+        </Field>
+        <Field id={id("commercial")} label="Commercial use">
+          <select id={id("commercial")} className={controlClass} {...register("commercial_use")}>
+            {TRI_OPTIONS.map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
               </option>
             ))}
           </select>
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-youtube`}>
-            YouTube use allowed
-          </label>
-          <select
-            id={`${scope}-youtube`}
-            className={field}
-            {...register("youtube_use")}
-          >
-            {TRI_STATE.map((v) => (
-              <option key={v} value={v}>
-                {TRI_LABELS[v]}
+        </Field>
+        <Field id={id("youtube")} label="YouTube use">
+          <select id={id("youtube")} className={controlClass} {...register("youtube_use")}>
+            {TRI_OPTIONS.map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
               </option>
             ))}
           </select>
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-territory`}>
-            Territory
-          </label>
-          <input
-            id={`${scope}-territory`}
-            className={field}
-            {...register("territory")}
-          />
-          <FieldError message={errors.territory?.message} />
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-valid-from`}>
-            Valid from
-          </label>
-          <input
-            id={`${scope}-valid-from`}
-            type="date"
-            className={field}
-            {...register("valid_from")}
-          />
-          <FieldError message={errors.valid_from?.message} />
-        </div>
-        <div>
-          <label className={label} htmlFor={`${scope}-valid-until`}>
-            Valid until
-          </label>
-          <input
-            id={`${scope}-valid-until`}
-            type="date"
-            className={field}
-            {...register("valid_until")}
-          />
-          <FieldError message={errors.valid_until?.message} />
-        </div>
-        <div className="flex items-end pb-1">
+        </Field>
+        <Field id={id("valid-from")} label="Valid from" error={errors.valid_from?.message}>
+          <Input id={id("valid-from")} type="date" {...register("valid_from")} />
+        </Field>
+        <Field id={id("valid-until")} label="Valid until" error={errors.valid_until?.message}>
+          <Input id={id("valid-until")} type="date" {...register("valid_until")} />
+        </Field>
+        <div className="flex items-end sm:col-span-2">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" {...register("attribution_required")} />
             Attribution required
           </label>
         </div>
         {attributionRequired && (
-          <div>
-            <label className={label} htmlFor={`${scope}-attribution-text`}>
-              Attribution text
-            </label>
-            <input
-              id={`${scope}-attribution-text`}
-              className={field}
-              {...register("attribution_text")}
-            />
-            <FieldError message={errors.attribution_text?.message} />
-          </div>
+          <Field
+            id={id("attribution")}
+            label="Attribution text"
+            error={errors.attribution_text?.message}
+            className="sm:col-span-2"
+          >
+            <Input id={id("attribution")} {...register("attribution_text")} />
+          </Field>
         )}
-        <div className="sm:col-span-2">
-          <label className={label} htmlFor={`${scope}-restrictions`}>
-            Restrictions
-          </label>
+        <Field
+          id={id("restrictions")}
+          label="Modification and redistribution restrictions"
+          error={errors.restrictions?.message}
+          className="sm:col-span-2"
+        >
           <textarea
-            id={`${scope}-restrictions`}
+            id={id("restrictions")}
             rows={2}
-            className={field}
+            className={controlClass}
             {...register("restrictions")}
           />
-          <FieldError message={errors.restrictions?.message} />
-        </div>
-        <div className="sm:col-span-2">
-          <label className={label} htmlFor={`${scope}-content-id`}>
-            Content ID conditions
-          </label>
+        </Field>
+        <Field
+          id={id("content-id")}
+          label="Content ID conditions"
+          error={errors.content_id_conditions?.message}
+          className="sm:col-span-2"
+        >
           <textarea
-            id={`${scope}-content-id`}
+            id={id("content-id")}
             rows={2}
-            className={field}
+            className={controlClass}
             {...register("content_id_conditions")}
           />
-          <FieldError message={errors.content_id_conditions?.message} />
-        </div>
-      </div>
-      <button
-        type="submit"
-        disabled={disabled || isSubmitting}
-        className="rounded-lg bg-violet-500 px-4 py-2 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-50"
-      >
-        {isSubmitting ? "Saving…" : `Save ${SCOPE_TITLES[scope].toLowerCase()}`}
-      </button>
+        </Field>
+      </fieldset>
+
+      {save.error && (
+        <p role="alert" className="text-sm text-red-400">
+          {save.error.message}
+        </p>
+      )}
+
+      {canEdit && (
+        <Button
+          type="submit"
+          disabled={save.isPending}
+          className="bg-violet-500 text-white hover:bg-violet-400"
+        >
+          {save.isPending ? "Saving…" : `Save ${title.toLowerCase()} licence`}
+        </Button>
+      )}
     </form>
   );
 }
