@@ -33,12 +33,12 @@ class AuthUnavailable(Exception):
 class AuthUser:
     id: UUID
     email: str | None
-    
+
     @property
-    def label(self)-> str:
+    def label(self) -> str:
         """Readable name stored beside the user ID in audit rows."""
         return (self.email or str(self.id))[:120]
-        
+
 
 # token -> signing key (a PyJWK in production, a public key object in tests)
 KeyResolver = Callable[[str], Any]

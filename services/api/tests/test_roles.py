@@ -5,20 +5,21 @@ from sqlalchemy.exc import IntegrityError
 API = "/api/v1"
 PLAYLIST = {"name": "Autumn focus", "genres": ["Lo-fi"], "target_duration_minutes": 45}
 TRACK = {"title": "Quiet morning", "source_type": "AI_GENERATED"}
-RIGHTS = {
-    "composition_basis": "OWNED",
-    "recording_basis": "OWNED",
+LICENCE = {
+    "basis": "OWNED",
     "commercial_use_allowed": True,
     "youtube_use_allowed": True,
-    "licence_terms_ref": "Owned outright",
+    "terms_ref": "Owned outright",
 }
-EVIDENCE = {"kind": "OTHER", "description": "d", "reference": "r"}
+EVIDENCE = {"kind": "OTHER", "description": "d", "reference": "r", "applies_to": "BOTH"}
 
 
 def prepare_submitted_track(c) -> str:
     """Create a track and take it all the way to PENDING_REVIEW. `c` needs EDIT_CONTENT."""
     track_id = c.post(f"{API}/tracks", json=TRACK).json()["id"]
-    assert c.put(f"{API}/tracks/{track_id}/rights", json=RIGHTS).status_code == 200
+    for scope in ("COMPOSITION", "RECORDING"):
+        response = c.put(f"{API}/tracks/{track_id}/licences/{scope}", json=LICENCE)
+        assert response.status_code == 200, response.text
     assert c.post(f"{API}/tracks/{track_id}/evidence", json=EVIDENCE).status_code == 201
     assert c.post(f"{API}/tracks/{track_id}/rights/submit").status_code == 200
     return track_id
@@ -63,7 +64,10 @@ def test_reviewer_can_review_but_not_edit(client, add_member):
     track_id = prepare_submitted_track(producer)
 
     assert reviewer.post(f"{API}/tracks", json=TRACK).status_code == 403
-    assert reviewer.put(f"{API}/tracks/{track_id}/rights", json=RIGHTS).status_code == 403
+    assert (
+        reviewer.put(f"{API}/tracks/{track_id}/licences/COMPOSITION", json=LICENCE).status_code
+        == 403
+    )
     assert decide(reviewer, track_id, decision="APPROVED").status_code == 200
 
 
@@ -72,6 +76,17 @@ def test_publisher_can_neither_edit_nor_review(client, add_member):
     assert publisher.post(f"{API}/tracks", json=TRACK).status_code == 403
     track_id = prepare_submitted_track(client)
     assert decide(publisher, track_id, decision="APPROVED").status_code == 403
+
+
+def test_only_reviewers_can_revoke(client, add_member):
+    producer = add_member("PRODUCER")
+    reviewer = add_member("REVIEWER")
+    track_id = prepare_submitted_track(producer)
+    assert decide(reviewer, track_id, decision="APPROVED").status_code == 200
+
+    body = {"reason": "Terms changed"}
+    assert producer.post(f"{API}/tracks/{track_id}/rights/revoke", json=body).status_code == 403
+    assert reviewer.post(f"{API}/tracks/{track_id}/rights/revoke", json=body).status_code == 200
 
 
 # ---------- separation of duties ----------

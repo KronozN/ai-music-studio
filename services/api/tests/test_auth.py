@@ -56,7 +56,14 @@ def test_valid_token_is_accepted(client, make_token):
         {"is_anonymous": True},
         {"sub": "not-a-uuid"},
     ],
-    ids=["expired", "wrong-audience", "wrong-issuer", "wrong-role", "anonymous-user", "bad-subject"],
+    ids=[
+        "expired",
+        "wrong-audience",
+        "wrong-issuer",
+        "wrong-role",
+        "anonymous-user",
+        "bad-subject",
+    ],
 )
 def test_bad_claims_are_rejected(client, make_token, overrides):
     assert get_playlists(make_token(**overrides)).status_code == 401

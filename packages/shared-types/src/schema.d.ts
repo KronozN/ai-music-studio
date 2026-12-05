@@ -212,7 +212,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tracks/{track_id}/rights": {
+    "/api/v1/tracks/{track_id}/licences/{scope}": {
         parameters: {
             query?: never;
             header?: never;
@@ -220,8 +220,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update Rights */
-        put: operations["update_rights_api_v1_tracks__track_id__rights_put"];
+        /** Update Licence */
+        put: operations["update_licence_api_v1_tracks__track_id__licences__scope__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -240,6 +240,23 @@ export interface paths {
         put?: never;
         /** Decide */
         post: operations["decide_api_v1_tracks__track_id__rights_decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tracks/{track_id}/rights/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke */
+        post: operations["revoke_api_v1_tracks__track_id__rights_revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -267,6 +284,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApprovalRead */
+        ApprovalRead: {
+            /** Comments */
+            comments: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided By */
+            decided_by: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "APPROVED" | "REJECTED" | "REVOKED";
+            /** Id */
+            id: number;
+            /** Self Approved */
+            self_approved: boolean;
+        };
         /** Blocker */
         Blocker: {
             /** Position */
@@ -287,11 +325,6 @@ export interface components {
              * @enum {string}
              */
             decision: "APPROVED" | "REJECTED";
-            /**
-             * Self Approved
-             * @default false
-             */
-            self_approved: boolean;
         };
         /** EventRead */
         EventRead: {
@@ -318,8 +351,14 @@ export interface components {
             /** To Status */
             to_status: string;
         };
+        /**
+         * EvidenceCoverage
+         * @enum {string}
+         */
+        EvidenceCoverage: "COMPOSITION" | "RECORDING" | "BOTH";
         /** EvidenceCreate */
         EvidenceCreate: {
+            applies_to: components["schemas"]["EvidenceCoverage"];
             /** Description */
             description: string;
             kind: components["schemas"]["EvidenceKind"];
@@ -335,6 +374,7 @@ export interface components {
         EvidenceRead: {
             /** Added By */
             added_by: string;
+            applies_to: components["schemas"]["EvidenceCoverage"];
             /**
              * Created At
              * Format: date-time
@@ -353,6 +393,90 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LicenceRead */
+        LicenceRead: {
+            /** Acquired On */
+            acquired_on: string | null;
+            /** Attribution Required */
+            attribution_required: boolean;
+            /** Attribution Text */
+            attribution_text: string | null;
+            basis: components["schemas"]["RightsBasis"];
+            /** Commercial Use Allowed */
+            commercial_use_allowed: boolean | null;
+            /** Content Id Conditions */
+            content_id_conditions: string | null;
+            /** Restrictions */
+            restrictions: string | null;
+            /** Rights Holder */
+            rights_holder: string | null;
+            scope: components["schemas"]["LicenceScope"];
+            /** Source Ref */
+            source_ref: string | null;
+            /** Terms Ref */
+            terms_ref: string | null;
+            /** Terms Version */
+            terms_version: string | null;
+            /** Territory */
+            territory: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Youtube Use Allowed */
+            youtube_use_allowed: boolean | null;
+        };
+        /**
+         * LicenceScope
+         * @enum {string}
+         */
+        LicenceScope: "COMPOSITION" | "RECORDING";
+        /**
+         * LicenceUpdate
+         * @description One scope's licence: the composition or the recording, never both at once.
+         */
+        LicenceUpdate: {
+            /** Acquired On */
+            acquired_on?: string | null;
+            /**
+             * Attribution Required
+             * @default false
+             */
+            attribution_required: boolean;
+            /** Attribution Text */
+            attribution_text?: string | null;
+            basis: components["schemas"]["RightsBasis"];
+            /** Commercial Use Allowed */
+            commercial_use_allowed?: boolean | null;
+            /** Content Id Conditions */
+            content_id_conditions?: string | null;
+            /** Restrictions */
+            restrictions?: string | null;
+            /** Rights Holder */
+            rights_holder?: string | null;
+            /** Source Ref */
+            source_ref?: string | null;
+            /** Terms Ref */
+            terms_ref?: string | null;
+            /** Terms Version */
+            terms_version?: string | null;
+            /**
+             * Territory
+             * @default WORLDWIDE
+             */
+            territory: string;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+            /** Youtube Use Allowed */
+            youtube_use_allowed?: boolean | null;
+        };
         /**
          * ManifestItem
          * @description One track as it was approved when the render was requested.
@@ -360,6 +484,8 @@ export interface components {
         ManifestItem: {
             /** Approval Event Id */
             approval_event_id?: number | null;
+            /** Approval Id */
+            approval_id?: number | null;
             /** Position */
             position: number;
             /**
@@ -481,58 +607,21 @@ export interface components {
          * @enum {string}
          */
         RenderType: "PREVIEW" | "FINAL";
+        /** RevokeRequest */
+        RevokeRequest: {
+            /** Reason */
+            reason: string;
+        };
         /**
          * RightsBasis
          * @enum {string}
          */
         RightsBasis: "UNKNOWN" | "PUBLIC_DOMAIN" | "LICENSED" | "OWNED" | "PROVIDER_TERMS";
-        /** RightsRead */
-        RightsRead: {
-            /** Attribution Required */
-            attribution_required: boolean;
-            /** Attribution Text */
-            attribution_text: string | null;
-            /** Commercial Use Allowed */
-            commercial_use_allowed: boolean | null;
-            composition_basis: components["schemas"]["RightsBasis"];
-            /** Licence Expires On */
-            licence_expires_on: string | null;
-            /** Licence Terms Ref */
-            licence_terms_ref: string | null;
-            recording_basis: components["schemas"]["RightsBasis"];
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** Youtube Use Allowed */
-            youtube_use_allowed: boolean | null;
-        };
         /**
          * RightsStatus
          * @enum {string}
          */
         RightsStatus: "PENDING" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
-        /** RightsUpdate */
-        RightsUpdate: {
-            /**
-             * Attribution Required
-             * @default false
-             */
-            attribution_required: boolean;
-            /** Attribution Text */
-            attribution_text?: string | null;
-            /** Commercial Use Allowed */
-            commercial_use_allowed?: boolean | null;
-            composition_basis: components["schemas"]["RightsBasis"];
-            /** Licence Expires On */
-            licence_expires_on?: string | null;
-            /** Licence Terms Ref */
-            licence_terms_ref?: string | null;
-            recording_basis: components["schemas"]["RightsBasis"];
-            /** Youtube Use Allowed */
-            youtube_use_allowed?: boolean | null;
-        };
         /**
          * SourceType
          * @enum {string}
@@ -552,6 +641,8 @@ export interface components {
         };
         /** TrackDetail */
         TrackDetail: {
+            /** Approvals */
+            approvals: components["schemas"]["ApprovalRead"][];
             /** Artist Or Provider */
             artist_or_provider: string | null;
             /**
@@ -572,7 +663,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            rights: components["schemas"]["RightsRead"];
+            /** Licences */
+            licences: components["schemas"]["LicenceRead"][];
             rights_status: components["schemas"]["RightsStatus"];
             source_type: components["schemas"]["SourceType"];
             /** Source Url */
@@ -1178,7 +1270,7 @@ export interface operations {
             };
         };
     };
-    update_rights_api_v1_tracks__track_id__rights_put: {
+    update_licence_api_v1_tracks__track_id__licences__scope__put: {
         parameters: {
             query?: never;
             header?: {
@@ -1186,12 +1278,13 @@ export interface operations {
             };
             path: {
                 track_id: string;
+                scope: components["schemas"]["LicenceScope"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RightsUpdate"];
+                "application/json": components["schemas"]["LicenceUpdate"];
             };
         };
         responses: {
@@ -1229,6 +1322,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_v1_tracks__track_id__rights_revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeRequest"];
             };
         };
         responses: {

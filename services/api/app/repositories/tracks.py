@@ -18,9 +18,7 @@ def list_all(
     source_type: SourceType | None = None,
     rights_status: RightsStatus | None = None,
 ) -> list[Track]:
-    stmt = (
-        select(Track).where(Track.workspace_id == workspace_id).order_by(Track.created_at.desc())
-    )
+    stmt = select(Track).where(Track.workspace_id == workspace_id).order_by(Track.created_at.desc())
     if source_type:
         stmt = stmt.where(Track.source_type == source_type.value)
     if rights_status:

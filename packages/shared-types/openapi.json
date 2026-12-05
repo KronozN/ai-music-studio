@@ -1,6 +1,57 @@
 {
   "components": {
     "schemas": {
+      "ApprovalRead": {
+        "properties": {
+          "comments": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_by": {
+            "title": "Decided By",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "APPROVED",
+              "REJECTED",
+              "REVOKED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "self_approved": {
+            "title": "Self Approved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "decision",
+          "decided_by",
+          "comments",
+          "self_approved",
+          "created_at"
+        ],
+        "title": "ApprovalRead",
+        "type": "object"
+      },
       "Blocker": {
         "properties": {
           "position": {
@@ -69,11 +120,6 @@
             ],
             "title": "Decision",
             "type": "string"
-          },
-          "self_approved": {
-            "default": false,
-            "title": "Self Approved",
-            "type": "boolean"
           }
         },
         "required": [
@@ -145,8 +191,20 @@
         "title": "EventRead",
         "type": "object"
       },
+      "EvidenceCoverage": {
+        "enum": [
+          "COMPOSITION",
+          "RECORDING",
+          "BOTH"
+        ],
+        "title": "EvidenceCoverage",
+        "type": "string"
+      },
       "EvidenceCreate": {
         "properties": {
+          "applies_to": {
+            "$ref": "#/components/schemas/EvidenceCoverage"
+          },
           "description": {
             "maxLength": 500,
             "minLength": 1,
@@ -164,6 +222,7 @@
           }
         },
         "required": [
+          "applies_to",
           "kind",
           "description",
           "reference"
@@ -189,6 +248,9 @@
             "title": "Added By",
             "type": "string"
           },
+          "applies_to": {
+            "$ref": "#/components/schemas/EvidenceCoverage"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -212,6 +274,7 @@
         },
         "required": [
           "id",
+          "applies_to",
           "kind",
           "description",
           "reference",
@@ -234,6 +297,359 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "LicenceRead": {
+        "properties": {
+          "acquired_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquired On"
+          },
+          "attribution_required": {
+            "title": "Attribution Required",
+            "type": "boolean"
+          },
+          "attribution_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Text"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/RightsBasis"
+          },
+          "commercial_use_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commercial Use Allowed"
+          },
+          "content_id_conditions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Id Conditions"
+          },
+          "restrictions": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restrictions"
+          },
+          "rights_holder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rights Holder"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/LicenceScope"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "terms_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Ref"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "territory": {
+            "title": "Territory",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
+          "youtube_use_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Use Allowed"
+          }
+        },
+        "required": [
+          "scope",
+          "basis",
+          "rights_holder",
+          "source_ref",
+          "acquired_on",
+          "terms_version",
+          "terms_ref",
+          "commercial_use_allowed",
+          "youtube_use_allowed",
+          "attribution_required",
+          "attribution_text",
+          "restrictions",
+          "territory",
+          "valid_from",
+          "valid_until",
+          "content_id_conditions",
+          "updated_at"
+        ],
+        "title": "LicenceRead",
+        "type": "object"
+      },
+      "LicenceScope": {
+        "enum": [
+          "COMPOSITION",
+          "RECORDING"
+        ],
+        "title": "LicenceScope",
+        "type": "string"
+      },
+      "LicenceUpdate": {
+        "description": "One scope's licence: the composition or the recording, never both at once.",
+        "properties": {
+          "acquired_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acquired On"
+          },
+          "attribution_required": {
+            "default": false,
+            "title": "Attribution Required",
+            "type": "boolean"
+          },
+          "attribution_text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Text"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/RightsBasis"
+          },
+          "commercial_use_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commercial Use Allowed"
+          },
+          "content_id_conditions": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Id Conditions"
+          },
+          "restrictions": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restrictions"
+          },
+          "rights_holder": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rights Holder"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "terms_ref": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Ref"
+          },
+          "terms_version": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Terms Version"
+          },
+          "territory": {
+            "default": "WORLDWIDE",
+            "maxLength": 100,
+            "title": "Territory",
+            "type": "string"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From"
+          },
+          "valid_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid Until"
+          },
+          "youtube_use_allowed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtube Use Allowed"
+          }
+        },
+        "required": [
+          "basis"
+        ],
+        "title": "LicenceUpdate",
+        "type": "object"
+      },
       "ManifestItem": {
         "description": "One track as it was approved when the render was requested.",
         "properties": {
@@ -247,6 +663,17 @@
               }
             ],
             "title": "Approval Event Id"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
           },
           "position": {
             "title": "Position",
@@ -546,6 +973,20 @@
         "title": "RenderType",
         "type": "string"
       },
+      "RevokeRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RevokeRequest",
+        "type": "object"
+      },
       "RightsBasis": {
         "enum": [
           "UNKNOWN",
@@ -557,94 +998,6 @@
         "title": "RightsBasis",
         "type": "string"
       },
-      "RightsRead": {
-        "properties": {
-          "attribution_required": {
-            "title": "Attribution Required",
-            "type": "boolean"
-          },
-          "attribution_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Attribution Text"
-          },
-          "commercial_use_allowed": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Commercial Use Allowed"
-          },
-          "composition_basis": {
-            "$ref": "#/components/schemas/RightsBasis"
-          },
-          "licence_expires_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Licence Expires On"
-          },
-          "licence_terms_ref": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Licence Terms Ref"
-          },
-          "recording_basis": {
-            "$ref": "#/components/schemas/RightsBasis"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          },
-          "youtube_use_allowed": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Youtube Use Allowed"
-          }
-        },
-        "required": [
-          "composition_basis",
-          "recording_basis",
-          "commercial_use_allowed",
-          "youtube_use_allowed",
-          "attribution_required",
-          "attribution_text",
-          "licence_terms_ref",
-          "licence_expires_on",
-          "updated_at"
-        ],
-        "title": "RightsRead",
-        "type": "object"
-      },
       "RightsStatus": {
         "enum": [
           "PENDING",
@@ -654,85 +1007,6 @@
         ],
         "title": "RightsStatus",
         "type": "string"
-      },
-      "RightsUpdate": {
-        "properties": {
-          "attribution_required": {
-            "default": false,
-            "title": "Attribution Required",
-            "type": "boolean"
-          },
-          "attribution_text": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Attribution Text"
-          },
-          "commercial_use_allowed": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Commercial Use Allowed"
-          },
-          "composition_basis": {
-            "$ref": "#/components/schemas/RightsBasis"
-          },
-          "licence_expires_on": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Licence Expires On"
-          },
-          "licence_terms_ref": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Licence Terms Ref"
-          },
-          "recording_basis": {
-            "$ref": "#/components/schemas/RightsBasis"
-          },
-          "youtube_use_allowed": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Youtube Use Allowed"
-          }
-        },
-        "required": [
-          "composition_basis",
-          "recording_basis"
-        ],
-        "title": "RightsUpdate",
-        "type": "object"
       },
       "SourceType": {
         "enum": [
@@ -803,6 +1077,13 @@
       },
       "TrackDetail": {
         "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalRead"
+            },
+            "title": "Approvals",
+            "type": "array"
+          },
           "artist_or_provider": {
             "anyOf": [
               {
@@ -853,8 +1134,12 @@
             "title": "Id",
             "type": "string"
           },
-          "rights": {
-            "$ref": "#/components/schemas/RightsRead"
+          "licences": {
+            "items": {
+              "$ref": "#/components/schemas/LicenceRead"
+            },
+            "title": "Licences",
+            "type": "array"
           },
           "rights_status": {
             "$ref": "#/components/schemas/RightsStatus"
@@ -896,9 +1181,10 @@
           "rights_status",
           "effective_rights_status",
           "created_at",
-          "rights",
+          "licences",
           "evidence",
-          "events"
+          "events",
+          "approvals"
         ],
         "title": "TrackDetail",
         "type": "object"
@@ -2096,9 +2382,9 @@
         ]
       }
     },
-    "/api/v1/tracks/{track_id}/rights": {
+    "/api/v1/tracks/{track_id}/licences/{scope}": {
       "put": {
-        "operationId": "update_rights_api_v1_tracks__track_id__rights_put",
+        "operationId": "update_licence_api_v1_tracks__track_id__licences__scope__put",
         "parameters": [
           {
             "in": "path",
@@ -2108,6 +2394,14 @@
               "format": "uuid",
               "title": "Track Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scope",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LicenceScope"
             }
           },
           {
@@ -2131,7 +2425,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RightsUpdate"
+                "$ref": "#/components/schemas/LicenceUpdate"
               }
             }
           },
@@ -2164,7 +2458,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Update Rights",
+        "summary": "Update Licence",
         "tags": [
           "tracks & rights"
         ]
@@ -2239,6 +2533,80 @@
           }
         ],
         "summary": "Decide",
+        "tags": [
+          "tracks & rights"
+        ]
+      }
+    },
+    "/api/v1/tracks/{track_id}/rights/revoke": {
+      "post": {
+        "operationId": "revoke_api_v1_tracks__track_id__rights_revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke",
         "tags": [
           "tracks & rights"
         ]

@@ -13,9 +13,7 @@ class RenderRequest(Base):
     __tablename__ = "render_requests"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    playlist_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("playlists.id"), index=True
-    )
+    playlist_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("playlists.id"), index=True)
     render_type: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(20), default="QUEUED")
     manifest: Mapped[list] = mapped_column(JSONB)
