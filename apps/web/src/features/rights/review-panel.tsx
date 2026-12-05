@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type SyntheticEvent, useRef } from "react";
 import { useForm } from "react-hook-form";
+import { ApiError } from "@/lib/api";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,8 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
 
   const pending = status === "PENDING_REVIEW";
   const approved = status === "APPROVED";
-  const submittable = !pending && !approved; // draft or previously rejected
+  const submittable = status === "PENDING"; // draft or previously rejected
+  const rejected = status === "REJECTED";
 
   const error = submit.error ?? decide.error ?? revoke.error;
 
@@ -102,14 +104,9 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
       {submittable && (
         <div className="space-y-3">
           {blockers.length > 0 && (
-            <div>
-              <p className="text-sm text-neutral-300">Before this can be submitted:</p>
-              <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-amber-300">
-                {blockers.map((blocker) => (
-                  <li key={blocker}>{blocker}</li>
-                ))}
-              </ul>
-            </div>
+            <p className="text-sm text-amber-300">
+              Resolve the checklist above before submitting.
+            </p>
           )}
           {canSubmit ? (
             <Button
@@ -125,6 +122,12 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
           )}
         </div>
       )}
+
+      {rejected && (
+        <p className="text-sm text-neutral-400">
+          This track was rejected. Change its licence details to reopen it for review.
+        </p>
+      )} 
 
       {pending &&
         (canReview ? (
@@ -192,10 +195,17 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
         </form>
       )}
 
-      {error && (
-        <p role="alert" className="text-sm text-red-400">
-          {error.message}
-        </p>
+        {error && (
+        <div role="alert" className="text-sm text-red-400">
+          <p>{error.message}</p>
+          {error instanceof ApiError && error.blockers.length > 0 && (
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-red-300">
+              {error.blockers.map((blocker) => (
+                <li key={blocker}>{blocker}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

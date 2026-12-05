@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError, api } from "@/lib/api";
+import TrackRightsPage from "./page";
+
+vi.mock("next/navigation", () => ({ useParams: () => ({ id: "t1" }) }));
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return {
+    ...actual,
+    api: { getTrack: vi.fn(), me: vi.fn(), listTracks: vi.fn().mockResolvedValue([]) },
+  };
+});
+
+const licenceFor = (scope: "COMPOSITION" | "RECORDING") => ({
+  scope,
+  basis: "UNKNOWN",
+  rights_holder: null,
+  source_ref: null,
+  acquired_on: null,
+  terms_version: null,
+  terms_ref: null,
+  commercial_use_allowed: null,
+  youtube_use_allowed: null,
+  attribution_required: false,
+  attribution_text: null,
+  restrictions: null,
+  territory: "WORLDWIDE",
+  valid_from: null,
+  valid_until: null,
+  content_id_conditions: null,
+  updated_at: "2026-12-05T00:00:00Z",
+});
+
+const track = {
+  id: "t1",
+  title: "Night Drive",
+  artist_or_provider: "Acme",
+  source_type: "AI_PROVIDER",
+  source_url: null,
+  duration_seconds: null,
+  created_at: "2026-12-01T00:00:00Z",
+  rights_status: "PENDING",
+  effective_rights_status: "PENDING",
+  unmet_requirements: ["Composition: no evidence has been attached."],
+  licences: [licenceFor("COMPOSITION"), licenceFor("RECORDING")],
+  evidence: [
+    {
+      id: 1,
+      description: "Terms capture",
+      kind: "PROVIDER_TERMS_SNAPSHOT",
+      applies_to: "BOTH",
+      reference: "https://example.com/terms",
+      added_by: "ana@example.com",
+    },
+  ],
+  events: [
+    {
+      id: 1,
+      created_at: "2026-12-02T00:00:00Z",
+      event: "RIGHTS_EDITED",
+      from_status: "PENDING",
+      to_status: "PENDING",
+      actor: "ana@example.com",
+      self_approved: false,
+      comments: null,
+    },
+  ],
+  approvals: [],
+};
+
+function renderPage() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <TrackRightsPage />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.getTrack).mockResolvedValue(track as never);
+});
+
+describe("TrackRightsPage", () => {
+  it("shows the track, its checklist, both licences, evidence and the audit trail", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Night Drive" })).toBeInTheDocument();
+    expect(screen.getByText("Composition: no evidence has been attached.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Composition licence" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Recording licence" })).toBeInTheDocument();
+    expect(screen.getByText("Terms capture")).toBeInTheDocument();
+    expect(screen.getByText("RIGHTS EDITED")).toBeInTheDocument();
+  });
+
+  it("lets an editor save each licence and add evidence", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ", "EDIT_CONTENT"] } as never);
+    renderPage();
+
+    expect(
+      await screen.findByRole("button", { name: "Save composition licence" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save recording licence" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add evidence" })).toBeInTheDocument();
+  });
+
+  it("is read-only for someone who can only read", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
+    renderPage();
+
+    await screen.findByRole("heading", { name: "Night Drive" });
+    expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add evidence" })).not.toBeInTheDocument();
+  });
+
+  it("shows the API's message when the track cannot be loaded", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
+    vi.mocked(api.getTrack).mockRejectedValue(new ApiError("Track not found", 404));
+    renderPage();
+
+    expect(await screen.findByText("Track not found")).toBeInTheDocument();
+  });
+});

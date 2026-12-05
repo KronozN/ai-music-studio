@@ -27,7 +27,7 @@ interface Props {
 }
 
 function renderPanel({
-  status = "DRAFT",
+  status = "PENDING",
   blockers = [],
   canSubmit = true,
   canReview = true,
@@ -63,9 +63,9 @@ describe("ReviewPanel", () => {
   });
 
   it("lists what is missing and will not submit while blockers remain", () => {
-    renderPanel({ blockers: ["Composition: no evidence has been attached."] });
+   renderPanel({ blockers: ["Composition: no evidence has been attached."] });
 
-    expect(screen.getByText("Composition: no evidence has been attached.")).toBeInTheDocument();
+    expect(screen.getByText("Resolve the checklist above before submitting.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit for review" })).toBeDisabled();
   });
 
@@ -123,5 +123,11 @@ describe("ReviewPanel", () => {
     expect(
       await screen.findByText("A different reviewer must approve this track"),
     ).toBeInTheDocument();
+  });
+  it("does not offer submit for a rejected track", () => {
+    renderPanel({ status: "REJECTED" });
+
+    expect(screen.queryByRole("button", { name: "Submit for review" })).not.toBeInTheDocument();
+    expect(screen.getByText(/change its licence details to reopen/i)).toBeInTheDocument();
   });
 });
