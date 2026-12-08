@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryKeys } from "@/lib/query/keys";
 
 import { ApiError, api } from "@/lib/api";
 import TrackRightsPage from "./page";
@@ -89,6 +90,7 @@ function renderPage() {
       <TrackRightsPage />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 beforeEach(() => {
@@ -122,13 +124,41 @@ describe("TrackRightsPage", () => {
     expect(screen.getByRole("button", { name: "Add evidence" })).toBeInTheDocument();
   });
 
-  it("is read-only for someone who can only read", async () => {
+    it("is read-only for someone who can only read", async () => {
     vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
     renderPage();
 
     await screen.findByRole("heading", { name: "Night Drive" });
+    // Wait until permissions have actually loaded, so the checks below can fail.
+    await waitFor(() =>
+      expect(screen.queryByText("Checking permissions…")).not.toBeInTheDocument(),
+    );
     expect(screen.queryByRole("button", { name: /save/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add evidence" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("You do not have permission to submit this track."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the page on screen when a background refresh fails", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
+    const client = renderPage();
+    await screen.findByRole("heading", { name: "Night Drive" });
+
+    vi.mocked(api.getTrack).mockRejectedValue(new ApiError("Service unavailable", 503));
+    await client.refetchQueries({ queryKey: queryKeys.track("t1") });
+
+    expect(await screen.findByText(/could not refresh this track/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Night Drive" })).toBeInTheDocument();
+  });
+
+  it("says so when permissions cannot be checked, and offers a retry", async () => {
+    vi.mocked(api.me).mockRejectedValue(new ApiError("Unauthorized", 401));
+    renderPage();
+
+    expect(await screen.findByText(/could not check your permissions/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit for review" })).not.toBeInTheDocument();
   });
 
   it("shows the API's message when the track cannot be loaded", async () => {

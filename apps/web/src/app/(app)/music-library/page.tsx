@@ -4,10 +4,12 @@ import Link from "next/link";
 
 import { StatusBadge } from "@/components/status-badge";
 import { TrackForm } from "@/features/tracks/track-form";
-import { useTracks } from "@/lib/query/hooks";
+import { useMe, useTracks } from "@/lib/query/hooks";
 
 export default function MusicLibraryPage() {
   const tracks = useTracks();
+  const me = useMe();
+  const canEdit = me.data?.permissions.includes("EDIT_CONTENT") ?? false;
 
   return (
     <div className="max-w-4xl">
@@ -16,7 +18,11 @@ export default function MusicLibraryPage() {
         Every track starts as PENDING. Record its rights before it can be rendered.
       </p>
 
-      <TrackForm />
+      {canEdit ? (
+        <TrackForm />
+      ) : (
+        me.isSuccess && <p className="mt-6 text-sm text-neutral-500">Your role cannot add tracks.</p>
+      )}
 
       {tracks.isError && (
         <p role="alert" className="mt-4 text-sm text-red-400">

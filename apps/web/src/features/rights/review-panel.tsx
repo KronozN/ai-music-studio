@@ -45,7 +45,7 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
 
   const pending = status === "PENDING_REVIEW";
   const approved = status === "APPROVED";
-  const submittable = status === "PENDING"; // draft or previously rejected
+  const submittable = status === "PENDING"; // the draft state; a rejected track reopens when its licence is edited
   const rejected = status === "REJECTED";
 
   const error = submit.error ?? decide.error ?? revoke.error;
@@ -76,7 +76,7 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
     });
   }
 
-    const runRevoke = revokeForm.handleSubmit(async (values) => {
+  const runRevoke = revokeForm.handleSubmit(async (values) => {
     try {
       await revoke.mutateAsync(values.reason);
       revokeForm.reset();
@@ -103,31 +103,35 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
     <div className="mt-4 space-y-4">
       {submittable && (
         <div className="space-y-3">
-          {blockers.length > 0 && (
-            <p className="text-sm text-amber-300">
-              Resolve the checklist above before submitting.
-            </p>
-          )}
           {canSubmit ? (
-            <Button
-              type="button"
-              disabled={busy || blockers.length > 0}
-              onClick={() => void guarded(() => submit.mutateAsync())}
-              className="bg-violet-500 text-white hover:bg-violet-400"
-            >
-              {submit.isPending ? "Submitting…" : "Submit for review"}
-            </Button>
+            <>
+              {blockers.length > 0 && (
+                <p className="text-sm text-amber-300">
+                  Resolve the checklist above before submitting.
+                </p>
+              )}
+              <Button
+                type="button"
+                disabled={busy || blockers.length > 0}
+                onClick={() => void guarded(() => submit.mutateAsync())}
+                className="bg-violet-500 text-white hover:bg-violet-400"
+              >
+                {submit.isPending ? "Submitting…" : "Submit for review"}
+              </Button>
+            </>
           ) : (
-            <p className="text-sm text-neutral-400">You do not have permission to submit this track.</p>
+            <p className="text-sm text-neutral-400">
+              You do not have permission to submit this track.
+            </p>
           )}
         </div>
       )}
 
-      {rejected && (
+      {rejected && canSubmit && (
         <p className="text-sm text-neutral-400">
           This track was rejected. Change its licence details to reopen it for review.
         </p>
-      )} 
+      )}
 
       {pending &&
         (canReview ? (
@@ -140,7 +144,10 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
                 id="decision-comment"
                 rows={2}
                 className={textareaClass}
-                {...decisionForm.register("comment")}
+                aria-invalid={Boolean(decisionForm.formState.errors.comment)}
+                {...decisionForm.register("comment", {
+                  onChange: () => decisionForm.clearErrors("comment"),
+                })}
               />
               {decisionForm.formState.errors.comment && (
                 <p role="alert" className="mt-1 text-xs text-red-400">
@@ -195,7 +202,7 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
         </form>
       )}
 
-        {error && (
+      {error && (
         <div role="alert" className="text-sm text-red-400">
           <p>{error.message}</p>
           {error instanceof ApiError && error.blockers.length > 0 && (

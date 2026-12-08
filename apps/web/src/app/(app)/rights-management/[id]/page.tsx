@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { Button } from "@/components/ui/button";
 
 import { StatusBadge } from "@/components/status-badge";
 import { EvidenceForm } from "@/features/rights/evidence-form";
@@ -25,28 +26,51 @@ const card = "rounded-xl border border-neutral-800 bg-neutral-900 p-5";
 
 export default function TrackRightsPage() {
   const { id } = useParams<{ id: string }>();
-  const trackQuery = useTrack(id);
+    const trackQuery = useTrack(id);
   const me = useMe();
 
-  // Until the person's permissions load, the page is read-only.
+  // Until the person's permissions load (or if they fail to), the page is read-only.
   const permissions = me.data?.permissions ?? [];
   const canEdit = permissions.includes("EDIT_CONTENT");
   const canReview = permissions.includes("REVIEW_RIGHTS");
 
-  if (trackQuery.isPending) {
-    return <p className="text-sm text-neutral-500">Loading…</p>;
-  }
-  if (trackQuery.isError) {
-    return (
+  // Data first: a failed background refetch keeps the last loaded track on screen.
+  const track = trackQuery.data;
+  if (!track) {
+    return trackQuery.isError ? (
       <p role="alert" className="text-sm text-red-400">
         {trackQuery.error.message}
       </p>
+    ) : (
+      <p className="text-sm text-neutral-500">Loading…</p>
     );
   }
-  const track = trackQuery.data;
 
   return (
-    <div className="max-w-3xl space-y-8">
+        <div key={track.id} className="max-w-3xl space-y-8">
+      {trackQuery.isError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-400/30 bg-red-400/5 p-3 text-sm text-red-300"
+        >
+          Could not refresh this track ({trackQuery.error.message}). Showing the last loaded
+          version.
+        </p>
+      )}
+      {me.isError && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-lg border border-red-400/30 bg-red-400/5 p-3 text-sm text-red-300"
+        >
+          <p>
+            Could not check your permissions ({me.error.message}). Editing and review actions are
+            unavailable.
+          </p>
+          <Button type="button" variant="outline" onClick={() => void me.refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
       <div>
         <Link href="/rights-management" className="text-xs text-violet-300 hover:underline">
           ← All tracks
@@ -115,13 +139,24 @@ export default function TrackRightsPage() {
 
       <section className={card}>
         <h2 className="font-semibold">Review</h2>
-        <ReviewPanel
-          trackId={track.id}
-          status={track.rights_status}
-          blockers={track.unmet_requirements}
-          canSubmit={canEdit}
-          canReview={canReview}
-        />
+                {me.isSuccess ? (
+          <ReviewPanel
+            // A status change (after any successful action, or a teammate's) remounts the panel,
+            // so an error or comment from the previous state never carries over.
+            key={`${track.id}:${track.rights_status}`}
+            trackId={track.id}
+            status={track.rights_status}
+            blockers={track.unmet_requirements}
+            canSubmit={canEdit}
+            canReview={canReview}
+          />
+        ) : (
+          <p className="mt-3 text-sm text-neutral-500">
+            {me.isError
+              ? "Review actions are unavailable until your permissions load."
+              : "Checking permissions…"}
+          </p>
+        )}
       </section>
 
       <section className={card}>

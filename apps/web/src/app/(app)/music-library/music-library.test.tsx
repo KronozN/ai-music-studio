@@ -7,7 +7,7 @@ import MusicLibraryPage from "./page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { listTracks: vi.fn(), createTrack: vi.fn() } };
+  return { ...actual, api: { listTracks: vi.fn(), createTrack: vi.fn(), me: vi.fn().mockResolvedValue({ permissions: [] }) } };
 });
 
 function renderPage() {
@@ -56,5 +56,22 @@ describe("MusicLibraryPage", () => {
     vi.mocked(api.listTracks).mockRejectedValue(new ApiError("Service unavailable", 503));
     renderPage();
     expect(await screen.findByText("Service unavailable")).toBeInTheDocument();
+  });
+
+  it("offers the add-track form to someone who can edit", async () => {
+    vi.mocked(api.listTracks).mockResolvedValue([]);
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["EDIT_CONTENT"] } as never);
+    renderPage();
+
+    expect(await screen.findByRole("form", { name: "Add track" })).toBeInTheDocument();
+  });
+
+  it("does not offer it to someone who can only read", async () => {
+    vi.mocked(api.listTracks).mockResolvedValue([]);
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
+    renderPage();
+
+    expect(await screen.findByText("Your role cannot add tracks.")).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Add track" })).not.toBeInTheDocument();
   });
 });

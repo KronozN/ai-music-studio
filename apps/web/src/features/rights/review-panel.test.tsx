@@ -63,7 +63,7 @@ describe("ReviewPanel", () => {
   });
 
   it("lists what is missing and will not submit while blockers remain", () => {
-   renderPanel({ blockers: ["Composition: no evidence has been attached."] });
+    renderPanel({ blockers: ["Composition: no evidence has been attached."] });
 
     expect(screen.getByText("Resolve the checklist above before submitting.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit for review" })).toBeDisabled();
@@ -80,7 +80,7 @@ describe("ReviewPanel", () => {
   it("sends the decision with the reviewer's comment", async () => {
     vi.mocked(api.decideRights).mockResolvedValue({} as never);
     const user = renderPanel({ status: "PENDING_REVIEW" });
-    await user.type(screen.getByLabelText("Comment"), "Terms capture is unreadable");
+    await user.type(screen.getByLabelText(/^Comment/), "Terms capture is unreadable");
     await user.click(screen.getByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(api.decideRights).toHaveBeenCalledTimes(1));
@@ -129,5 +129,26 @@ describe("ReviewPanel", () => {
 
     expect(screen.queryByRole("button", { name: "Submit for review" })).not.toBeInTheDocument();
     expect(screen.getByText(/change its licence details to reopen/i)).toBeInTheDocument();
+  });
+
+  it("tells someone who cannot submit that they cannot, and nothing else", () => {
+    renderPanel({ canSubmit: false, blockers: ["Composition: no evidence has been attached."] });
+
+    expect(screen.getByText("You do not have permission to submit this track.")).toBeInTheDocument();
+    expect(screen.queryByText(/resolve the checklist/i)).not.toBeInTheDocument();
+  });
+
+  it("does not show a rejected track's reopen hint to someone who cannot edit", () => {
+    renderPanel({ status: "REJECTED", canSubmit: false });
+    expect(screen.queryByText(/change its licence details/i)).not.toBeInTheDocument();
+  });
+
+  it("clears the reject error once the reviewer starts typing", async () => {
+    const user = renderPanel({ status: "PENDING_REVIEW" });
+    await user.click(screen.getByRole("button", { name: "Reject" }));
+    await screen.findByText("Say why this is being rejected");
+
+    await user.type(screen.getByLabelText(/^Comment/), "x");
+    expect(screen.queryByText("Say why this is being rejected")).not.toBeInTheDocument();
   });
 });
