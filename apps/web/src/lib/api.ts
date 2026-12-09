@@ -31,6 +31,7 @@ export type TrackCreate = Schemas["TrackCreate"];
 export type Licence = Schemas["LicenceRead"];
 export type LicenceScope = Schemas["LicenceScope"];
 export type LicenceUpdate = Schemas["LicenceUpdate"];
+export type Approval = Schemas["ApprovalRead"];
 export type Evidence = Schemas["EvidenceRead"];
 export type EvidenceCreate = Schemas["EvidenceCreate"];
 export type EvidenceCoverage = Schemas["EvidenceCoverage"];
