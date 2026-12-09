@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAddEvidence } from "@/lib/query/hooks";
+import { useAddEvidence, useTrackBusy } from "@/lib/query/hooks";
 import {
   EVIDENCE_KINDS,
   defaultEvidenceValues,
@@ -28,6 +28,7 @@ const COVERAGE_LABELS = {
 
 export function EvidenceForm({ trackId }: { trackId: string }) {
   const add = useAddEvidence(trackId);
+  const busy = useTrackBusy(trackId);
   const inFlight = useRef(false);
   const {
     register,
@@ -136,9 +137,12 @@ export function EvidenceForm({ trackId }: { trackId: string }) {
         </p>
       )}
 
-      <Button type="submit" variant="outline" disabled={add.isPending}>
+      <Button type="submit" variant="outline" disabled={busy}>
         {add.isPending ? "Adding…" : "Add evidence"}
       </Button>
+      <p className="text-xs text-neutral-500">
+        * This action may take a few moments to complete
+      </p>
     </form>
   );
 }

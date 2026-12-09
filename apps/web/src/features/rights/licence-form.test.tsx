@@ -130,14 +130,13 @@ describe("LicenceForm", () => {
   });
 
   it("shows the API's message when the save fails", async () => {
-    vi.mocked(api.updateLicence).mockRejectedValue(
-      new ApiError("Track not found", 404),
-    );
+    vi.mocked(api.updateLicence).mockRejectedValue(new ApiError("Track not found", 404));
     const user = renderForm();
+    await user.selectOptions(screen.getByLabelText("Rights basis"), "OWNED");
     await user.click(saveButton());
 
     expect(await screen.findByText("Track not found")).toBeInTheDocument();
-    expect(saveButton()).toBeEnabled();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
   });
 
   it("is read-only for someone who cannot edit", () => {
@@ -148,7 +147,7 @@ describe("LicenceForm", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("saves once when the button is clicked twice quickly", async () => {
+    it("saves once when the form is submitted twice before the first request returns", async () => {
     let finish!: (value: unknown) => void;
     vi.mocked(api.updateLicence).mockReturnValue(
       new Promise((resolve) => {
@@ -158,11 +157,54 @@ describe("LicenceForm", () => {
     const user = renderForm();
     await user.selectOptions(screen.getByLabelText("Rights basis"), "OWNED");
 
-    await user.dblClick(saveButton());
+    // Two submits in the same tick: the second arrives before React can disable the button.
+    const form = screen.getByRole("form", { name: "Composition licence" });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
     await waitFor(() => expect(api.updateLicence).toHaveBeenCalledTimes(1));
-    finish({ licences: [{ ...licence, basis: "OWNED" }] });
 
-    await waitFor(() => expect(saveButton()).toBeEnabled());
+    finish({ licences: [{ ...licence, basis: "OWNED" }] });
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(api.updateLicence).toHaveBeenCalledTimes(1);
+  });
+
+    it("keeps Save disabled until something changes", async () => {
+    const user = renderForm();
+    expect(saveButton()).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Rights holder"), "Acme");
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("confirms a successful save and keeps the form as it was", async () => {
+    vi.mocked(api.updateLicence).mockResolvedValue({
+      licences: [{ ...licence, basis: "OWNED", updated_at: "2026-12-06T00:00:00Z" }],
+    } as never);
+    const user = renderForm();
+    await user.selectOptions(screen.getByLabelText("Rights basis"), "OWNED");
+    await user.click(saveButton());
+
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Rights basis")).toHaveValue("OWNED");
+    expect(saveButton()).toBeDisabled(); // clean again
+  });
+
+  it("picks up a teammate's change without discarding what the person has typed", async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    const ui = (current: Licence) => (
+      <QueryClientProvider client={client}>
+        <LicenceForm trackId="t1" scope="COMPOSITION" licence={current} canEdit />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(licence));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Rights holder"), "Acme");
+
+    rerender(ui({ ...licence, territory: "AU", updated_at: "2026-12-06T00:00:00Z" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Territory")).toHaveValue("AU"));
+    expect(screen.getByLabelText("Rights holder")).toHaveValue("Acme");
   });
 });

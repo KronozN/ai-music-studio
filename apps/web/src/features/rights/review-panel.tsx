@@ -8,7 +8,7 @@ import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useDecideRights, useRevokeRights, useSubmitRights } from "@/lib/query/hooks";
+import { useDecideRights, useRevokeRights, useSubmitRights, useTrackBusy } from "@/lib/query/hooks";
 
 const textareaClass =
   "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm";
@@ -97,7 +97,7 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
     });
   }
 
-  const busy = submit.isPending || decide.isPending || revoke.isPending;
+  const busy = useTrackBusy(trackId);
 
   return (
     <div className="mt-4 space-y-4">

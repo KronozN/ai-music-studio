@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Licence, LicenceScope } from "@/lib/api";
-import { useUpdateLicence } from "@/lib/query/hooks";
+import { useTrackBusy, useUpdateLicence } from "@/lib/query/hooks";
 import {
   RIGHTS_BASES,
   licenceFormSchema,
@@ -63,16 +63,19 @@ interface LicenceFormProps {
 
 export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormProps) {
   const save = useUpdateLicence(trackId);
+  const busy = useTrackBusy(trackId);
   const inFlight = useRef(false);
   const {
     register,
     handleSubmit,
     reset,
     control,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<LicenceFormValues>({
     resolver: zodResolver(licenceFormSchema),
-    defaultValues: toFormValues(licence),
+    // Follow the server's copy (a teammate's change, a refetch) without discarding edits.
+    values: toFormValues(licence),
+    resetOptions: { keepDirtyValues: true },
   });
   const attributionRequired = useWatch({ control, name: "attribution_required" });
 
@@ -222,10 +225,16 @@ export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormPro
         </p>
       )}
 
+      {save.isSuccess && !isDirty && (
+        <p role="status" className="text-sm text-emerald-300">
+          Saved.
+        </p>
+      )}
+
       {canEdit && (
         <Button
           type="submit"
-          disabled={save.isPending}
+          disabled={busy || !isDirty}
           className="bg-violet-500 text-white hover:bg-violet-400"
         >
           {save.isPending ? "Saving…" : `Save ${title.toLowerCase()} licence`}

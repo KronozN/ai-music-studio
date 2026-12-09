@@ -4,4 +4,5 @@ export const queryKeys = {
   me: ["me"] as const,
   tracks: ["tracks"] as const,
   track: (id: string) => ["tracks", id] as const,
+  trackMutation: (id:string) => ["track-mutation", id] as const,
 };

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
   type ApiError,
@@ -77,12 +77,20 @@ function useTrackMutation<TVariables>(
 ) {
   const queryClient = useQueryClient();
   return useMutation<TrackDetail, ApiError, TVariables>({
+    mutationKey: queryKeys.trackMutation(id),
     mutationFn,
-    onSuccess: (track) => {
+    onSuccess: async (track) => {
+      // An older refetch still in flight must not overwrite this newer result.
+      await queryClient.cancelQueries({ queryKey: queryKeys.track(id), exact: true });
       queryClient.setQueryData(queryKeys.track(id), track);
       return queryClient.invalidateQueries({ queryKey: queryKeys.tracks, exact: true });
     },
   });
+}
+
+/** True while any rights action on this track is running, from any form on the page. */
+export function useTrackBusy(id: string) {
+  return useIsMutating({ mutationKey: queryKeys.trackMutation(id) }) > 0;
 }
 
 export const useUpdateLicence = (id: string) =>

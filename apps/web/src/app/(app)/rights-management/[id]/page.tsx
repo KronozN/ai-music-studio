@@ -106,8 +106,6 @@ export default function TrackRightsPage() {
             </p>
             {licence ? (
               <LicenceForm
-                // A refetched licence (for example, changed by a teammate) remounts the form.
-                key={`${scope}:${licence.updated_at}`}
                 trackId={track.id}
                 scope={scope}
                 licence={licence}

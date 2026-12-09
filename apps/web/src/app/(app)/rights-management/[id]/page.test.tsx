@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/lib/query/keys";
+import userEvent from "@testing-library/user-event";
 
 import { ApiError, api } from "@/lib/api";
 import TrackRightsPage from "./page";
@@ -11,7 +12,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    api: { getTrack: vi.fn(), me: vi.fn(), listTracks: vi.fn().mockResolvedValue([]) },
+    api: {
+      getTrack: vi.fn(),
+      me: vi.fn(),
+      listTracks: vi.fn().mockResolvedValue([]),
+      updateLicence: vi.fn(),
+    },
   };
 });
 
@@ -167,5 +173,21 @@ describe("TrackRightsPage", () => {
     renderPage();
 
     expect(await screen.findByText("Track not found")).toBeInTheDocument();
+  });
+
+  it("blocks other actions on the track while one is in flight", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ", "EDIT_CONTENT"] } as never);
+    vi.mocked(api.updateLicence).mockReturnValue(new Promise(() => {}) as never);
+    renderPage();
+    const user = userEvent.setup();
+
+    const save = await screen.findByRole("button", { name: "Save composition licence" });
+    const [compositionBasis] = screen.getAllByLabelText("Rights basis");
+    await user.selectOptions(compositionBasis, "OWNED");
+    await user.click(save);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Add evidence" })).toBeDisabled(),
+    );
   });
 });
