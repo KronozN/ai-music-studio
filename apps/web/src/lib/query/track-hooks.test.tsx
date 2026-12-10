@@ -19,7 +19,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 const detail = { id: "t1", title: "Quiet morning", rights_status: "APPROVED" } as unknown as TrackDetail;
-const licence = { basis: "OWNEDE", attribution_required: false, territory:"WORLDWIDE" } as const;
+const licence = { basis: "OWNED", attribution_required: false, territory:"WORLDWIDE" } as const;
 
 function setup() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
