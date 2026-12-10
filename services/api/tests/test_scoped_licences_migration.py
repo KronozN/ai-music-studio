@@ -2,6 +2,7 @@ import uuid
 from pathlib import Path
 
 import psycopg
+import pytest
 from sqlalchemy import text
 
 from app.tools.migrate import to_psycopg_url
@@ -13,6 +14,38 @@ BACKFILL = (
     / "0006_backfill_scoped_licences.sql"
 )
 NIL = "00000000-0000-0000-0000-000000000000"
+
+LEGACY_DDL = [
+    (
+        "create table track_rights ("
+        " track_id uuid primary key references tracks (id), workspace_id uuid not null,"
+        " composition_basis text not null default 'UNKNOWN',"
+        " recording_basis text not null default 'UNKNOWN',"
+        " commercial_use_allowed boolean, youtube_use_allowed boolean,"
+        " attribution_required boolean not null default false, attribution_text text,"
+        " licence_terms_ref text, licence_expires_on date,"
+        " updated_at timestamptz not null default now())"
+    ),
+    (
+        "create table rights_evidence ("
+        " id serial primary key, track_id uuid not null references tracks (id),"
+        " workspace_id uuid not null, kind text not null, description text not null,"
+        " reference text not null, added_by text not null, added_by_id uuid,"
+        " created_at timestamptz not null default now())"
+    ),
+]
+
+
+@pytest.fixture
+def legacy_tables(engine):
+    drop = "drop table if exists rights_evidence, track_rights"
+    with engine.begin() as conn:
+        conn.execute(text(drop))
+        for ddl in LEGACY_DDL:
+            conn.execute(text(ddl))
+    yield
+    with engine.begin() as conn:
+        conn.execute(text(drop))
 
 
 def _legacy_track(conn, workspace_id, title, status, composition, recording):
@@ -41,7 +74,9 @@ def _run_backfill(database_url):
         conn.execute(BACKFILL.read_text())
 
 
-def test_backfill_copies_both_scopes_and_requires_rereview(client, engine, database_url):
+def test_backfill_copies_both_scopes_and_requires_rereview(
+    client, engine, database_url, legacy_tables
+):
     workspace_id = client.get("/api/v1/me").json()["workspace"]["id"]
     with engine.begin() as conn:
         approved = _legacy_track(

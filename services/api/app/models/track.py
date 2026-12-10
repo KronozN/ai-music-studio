@@ -44,41 +44,6 @@ class Track(Base):
         return self.rights_status
 
 
-class TrackRights(Base):
-    __tablename__ = "track_rights"
-
-    track_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tracks.id"), primary_key=True)
-    composition_basis: Mapped[str] = mapped_column(String(20), default="UNKNOWN")
-    recording_basis: Mapped[str] = mapped_column(String(20), default="UNKNOWN")
-    commercial_use_allowed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    youtube_use_allowed: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    attribution_required: Mapped[bool] = mapped_column(Boolean, default=False)
-    attribution_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    licence_terms_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    licence_expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now, onupdate=utc_now
-    )
-
-    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
-
-
-class RightsEvidence(Base):
-    """Append-only: there is deliberately no delete endpoint."""
-
-    __tablename__ = "rights_evidence"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    track_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tracks.id"), index=True)
-    kind: Mapped[str] = mapped_column(String(30))
-    description: Mapped[str] = mapped_column(String(500))
-    reference: Mapped[str] = mapped_column(String(2000))
-    added_by: Mapped[str] = mapped_column(String(120))
-    added_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
-    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
-
-
 class RightsEvent(Base):
     """Append-only audit log of every rights state change."""
 

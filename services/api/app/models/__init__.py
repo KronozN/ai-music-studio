@@ -5,9 +5,7 @@ from app.models.track import (
     LicenseEvidence,
     MusicLicense,
     RightsEvent,
-    RightsEvidence,
     Track,
-    TrackRights,
 )
 from app.models.workspace import Workspace, WorkspaceMember
 
@@ -19,9 +17,7 @@ __all__ = [
     "PlaylistTrack",
     "RenderRequest",
     "RightsEvent",
-    "RightsEvidence",
     "Track",
-    "TrackRights",
     "Workspace",
     "WorkspaceMember",
 ]

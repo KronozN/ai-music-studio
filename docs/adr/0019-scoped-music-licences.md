@@ -24,3 +24,6 @@ of terms, so one licence record can silently vouch for both the work and the rec
 - Every existing track must be re-reviewed after migration (intended).
 - The rights API and generated types change; the Rights and Music library pages move with them.
 
+## Update 2026-12-10
+
+The legacy `track_rights` and `rights_evidence` tables and their model classes were removed in migration `0007_drop_legacy_rights_tables.sql`. Data was copied to `music_licenses` and `license_evidence` by `0006`. Approved tracks were reset to `PENDING_REVIEW` by that backfill.
