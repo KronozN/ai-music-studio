@@ -27,7 +27,7 @@ export function PlaylistForm() {
     defaultValues: { name: "", genres: "Lo-fi, Ambient", durationMinutes: "45" },
   });
 
-      const submit = handleSubmit(async (values) => {
+    const submit = handleSubmit(async (values) => {
     let payload: ReturnType<typeof toPlaylistCreate>;
     try {
       payload = toPlaylistCreate(values);
@@ -102,7 +102,7 @@ export function PlaylistForm() {
           <option value="60">60 minutes</option>
         </select>
       </div>
-      
+
       {errors.root && (
         <p role="alert" className="text-sm text-red-400">
           {errors.root.message}
