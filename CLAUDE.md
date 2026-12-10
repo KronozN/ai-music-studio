@@ -79,5 +79,5 @@ Service-layer errors (`app/services/errors.py`): raise `Conflict` (409, with blo
 - Server state uses TanStack Query through typed hooks in `src/lib/query/hooks.ts` (keys in `keys.ts`). Pages never fetch inside `useEffect`.
 - `src/lib/api.ts` `request()`: 15-second timeout; an unreachable API or a timeout is `ApiError` with status 0; it reads `Retry-After`. Queries retry only transient failures (0, 429, 5xx gateway codes) up to twice; mutations never retry automatically.
 - Forms use React Hook Form with a Zod schema that mirrors the API's validation, kept next to the form in `src/features/<feature>/`. Forms lock against double submission.
-- The app is dark-only. Some older pages (music library, rights management, playlist and rights detail, user menu) still use the old useState/useEffect pattern; migrate a page when you next touch it.
+- The app is dark-only. The playlist detail page (`app/(app)/playlists/[id]/page.tsx`) still uses the old useState/useEffect pattern; migrate it when you next touch it.
 - Vitest with Testing Library covers client components and hooks. Async Server Components are not unit tested.
