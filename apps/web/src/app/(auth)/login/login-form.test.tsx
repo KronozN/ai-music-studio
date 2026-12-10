@@ -16,3 +16,4 @@ describe("LoginForm", () => {
     expect(client.getQueryData(["tracks"])).toBeUndefined();
   });
 });
+
