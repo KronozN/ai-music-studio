@@ -2,6 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from ams_core.enums import RightsStatus, SourceType
+from ams_core.licences import LicenceScope
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,8 @@ from app.repositories import tracks as repo
 from app.schemas import (
     DecisionRequest,
     EvidenceCreate,
-    RightsUpdate,
+    LicenceUpdate,
+    RevokeRequest,
     TrackCreate,
     TrackDetail,
     TrackRead,
@@ -57,10 +59,12 @@ def get_track(track_id: UUID, db: DbSession, ctx: CanRead):
     return _detail(_get_or_404(db, ctx, track_id))
 
 
-@router.put("/{track_id}/rights", response_model=TrackDetail)
-def update_rights(track_id: UUID, payload: RightsUpdate, db: DbSession, ctx: CanEdit):
+@router.put("/{track_id}/licences/{scope}", response_model=TrackDetail)
+def update_licence(
+    track_id: UUID, scope: LicenceScope, payload: LicenceUpdate, db: DbSession, ctx: CanEdit
+):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.update_rights(db, track, payload, ctx.user))
+    return _detail(svc.update_licence(db, track, scope, payload, ctx.user))
 
 
 @router.post(
@@ -81,3 +85,9 @@ def submit_for_review(track_id: UUID, db: DbSession, ctx: CanEdit):
 def decide(track_id: UUID, payload: DecisionRequest, db: DbSession, ctx: CanReview):
     track = _get_or_404(db, ctx, track_id)
     return _detail(svc.decide(db, track, payload.decision, ctx.user, payload.comments))
+
+
+@router.post("/{track_id}/rights/revoke", response_model=TrackDetail)
+def revoke(track_id: UUID, payload: RevokeRequest, db: DbSession, ctx: CanReview):
+    track = _get_or_404(db, ctx, track_id)
+    return _detail(svc.revoke(db, track, ctx.user, payload.reason))

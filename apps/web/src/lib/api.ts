@@ -28,9 +28,13 @@ export type RightsBasis = Schemas["RightsBasis"];
 export type EvidenceKind = Schemas["EvidenceKind"];
 export type TrackSummary = Schemas["TrackRead"];
 export type TrackCreate = Schemas["TrackCreate"];
-export type Rights = Schemas["RightsRead"];
-export type RightsUpdate = Schemas["RightsUpdate"];
+export type Licence = Schemas["LicenceRead"];
+export type LicenceScope = Schemas["LicenceScope"];
+export type LicenceUpdate = Schemas["LicenceUpdate"];
+export type Approval = Schemas["ApprovalRead"];
 export type Evidence = Schemas["EvidenceRead"];
+export type EvidenceCreate = Schemas["EvidenceCreate"];
+export type EvidenceCoverage = Schemas["EvidenceCoverage"];
 export type RightsEvent = Schemas["EventRead"];
 export type TrackDetail = Schemas["TrackDetail"];
 export type PlaylistTrack = Schemas["PlaylistTrackRead"];
@@ -143,14 +147,16 @@ export const api = {
   getTrack: (id: string) => request<TrackDetail>(`/tracks/${id}`),
   createTrack: (payload: TrackCreate) =>
     request<TrackSummary>("/tracks", json("POST", payload)),
-  updateRights: (id: string, payload: RightsUpdate) =>
-    request<TrackDetail>(`/tracks/${id}/rights`, json("PUT", payload)),
-  addEvidence: (id: string, payload: { kind: EvidenceKind; description: string; reference: string }) =>
+  updateLicence: (id: string, scope: LicenceScope, payload: LicenceUpdate) =>
+    request<TrackDetail>(`/tracks/${id}/licences/${scope}`, json("PUT", payload)),
+  addEvidence: (id: string, payload: EvidenceCreate) =>
     request<TrackDetail>(`/tracks/${id}/evidence`, json("POST", payload)),
   submitRights: (id: string) =>
     request<TrackDetail>(`/tracks/${id}/rights/submit`, json("POST")),
   decideRights: (id: string, decision: "APPROVED" | "REJECTED", comments: string | null) =>
     request<TrackDetail>(`/tracks/${id}/rights/decision`, json("POST", { decision, comments })),
+  revokeRights: (id: string, reason: string) =>
+    request<TrackDetail>(`/tracks/${id}/rights/revoke`, json("POST", { reason })),
 
   listPlaylistTracks: (id: string) => request<PlaylistTrack[]>(`/playlists/${id}/tracks`),
   addPlaylistTrack: (id: string, trackId: string) =>

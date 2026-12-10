@@ -1,5 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ApiError, type Playlist, type PlaylistCreate } from "@/lib/api";
+import {
+  api,
+  type ApiError,
+  type EvidenceCreate,
+  type LicenceScope,
+  type LicenceUpdate,
+  type Me,
+  type Playlist,
+  type PlaylistCreate,
+  type TrackCreate,
+  type TrackDetail,
+  type TrackSummary,
+} from "@/lib/api";
 import { queryKeys } from "@/lib/query/keys";
 
 export function usePlaylists() {
@@ -26,3 +38,70 @@ export function useApiHealth() {
     staleTime: 0, // always check the API when the dashboard opens
   });
 }
+
+export function useMe() {
+  return useQuery<Me, ApiError>({
+    queryKey: queryKeys.me,
+    queryFn: () => api.me(),
+  });
+}
+
+export function useTracks() {
+  return useQuery<TrackSummary[], ApiError>({
+    queryKey: queryKeys.tracks,
+    queryFn: () => api.listTracks(),
+  });
+}
+
+export function useTrack(id: string) {
+  return useQuery<TrackDetail, ApiError>({
+    queryKey: queryKeys.track(id),
+    queryFn: () => api.getTrack(id),
+  });
+}
+
+export function useCreateTrack() {
+  const queryClient = useQueryClient();
+  return useMutation<TrackSummary, ApiError, TrackCreate>({
+    mutationFn: (payload) => api.createTrack(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tracks }),
+  });
+}
+
+/**
+ * Every rights action returns the full track. Write it into the cache so the page updates
+ * without a second request, and refresh the list because its status badge may have changed.
+ */
+function useTrackMutation<TVariables>(
+  id: string,
+  mutationFn: (variables: TVariables) => Promise<TrackDetail>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<TrackDetail, ApiError, TVariables>({
+    mutationFn,
+    onSuccess: (track) => {
+      queryClient.setQueryData(queryKeys.track(id), track);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.tracks, exact: true });
+    },
+  });
+}
+
+export const useUpdateLicence = (id: string) =>
+  useTrackMutation<{ scope: LicenceScope; payload: LicenceUpdate }>(id, ({ scope, payload }) =>
+    api.updateLicence(id, scope, payload),
+  );
+
+export const useAddEvidence = (id: string) =>
+  useTrackMutation<EvidenceCreate>(id, (payload) => api.addEvidence(id, payload));
+
+export const useSubmitRights = (id: string) =>
+  useTrackMutation<void>(id, () => api.submitRights(id));
+
+export const useDecideRights = (id: string) =>
+  useTrackMutation<{ decision: "APPROVED" | "REJECTED"; comments: string | null }>(
+    id,
+    ({ decision, comments }) => api.decideRights(id, decision, comments),
+  );
+
+export const useRevokeRights = (id: string) =>
+  useTrackMutation<string>(id, (reason) => api.revokeRights(id, reason));

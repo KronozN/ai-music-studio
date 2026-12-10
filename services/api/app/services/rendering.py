@@ -120,14 +120,14 @@ def create_render_request(
 
     manifest = []
     for link, track in list_items(db, playlist.workspace_id, playlist.id):
-        approvals = [e for e in track.events if e.event == "APPROVED"]
+        approvals = [a for a in track.approvals if a.decision == "APPROVED"]
         last = approvals[-1] if approvals else None
         manifest.append(
             {
                 "track_id": str(track.id),
                 "title": track.title,
                 "position": link.position,
-                "approval_event_id": last.id if last else None,
+                "approval_id": last.id if last else None,
                 "self_approved": bool(last.self_approved) if last else False,
             }
         )

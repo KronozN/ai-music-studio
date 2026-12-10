@@ -86,6 +86,7 @@ def make_token(signing_key):
 
     return _make
 
+
 @pytest.fixture(scope="session")
 def verifier(signing_key):
     return TokenVerifier(
@@ -101,8 +102,8 @@ def _test_verifier(verifier):
     app.dependency_overrides[get_token_verifier] = lambda: verifier
     yield
     app.dependency_overrides.clear()
-    
-    
+
+
 @pytest.fixture
 def client(engine, signing_key, make_token):
     """A client signed in as the default test user, with a clean database."""
@@ -116,17 +117,13 @@ def client(engine, signing_key, make_token):
         with Session() as session:
             yield session
 
-   
     app.dependency_overrides[get_db] = override_db
-   
 
     token = make_token(sub=DEFAULT_USER_ID)
-   
-    yield TestClient(
-        app, 
-        headers={"Authorization": f"Bearer {token}"}
-    )
-   
+
+    yield TestClient(app, headers={"Authorization": f"Bearer {token}"})
+
+
 @pytest.fixture
 def make_client(client, make_token):
     """Clients signed in as other users. Depends on `client` for the database and overrides."""
@@ -136,6 +133,7 @@ def make_client(client, make_token):
         return TestClient(app, headers={"Authorization": f"Bearer {token}"})
 
     return _make
+
 
 @pytest.fixture
 def add_member(client, engine, make_token):

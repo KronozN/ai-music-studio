@@ -1,7 +1,0 @@
-fastapi>=0.165.0
-pydantic-settings>=2.16.3
-sqlalchemy>=2.1.9
-uvicorn[standard]>=0.54.0
-ams-core>=0.1.0
-psycopg[binary]>=3.3.9
-pyjwt[crypto]>=2.15

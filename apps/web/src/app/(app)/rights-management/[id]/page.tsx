@@ -6,46 +6,32 @@ import { useEffect, useState } from "react";
 import {
   api,
   ApiError,
+  type EvidenceCoverage,
   type EvidenceKind,
-  type Rights,
-  type RightsBasis,
+  type LicenceScope,
   type TrackDetail,
 } from "@/lib/api";
 import { StatusBadge } from "@/components/status-badge";
+import { LicenceForm } from "@/features/rights/licence-form";
+import {
+  LICENCE_SCOPES,
+  type LicencePayload,
+} from "@/features/rights/licence-schema";
 
-type Tri = "" | "true" | "false";
-type Form = {
-  composition_basis: RightsBasis;
-  recording_basis: RightsBasis;
-  commercial: Tri;
-  youtube: Tri;
-  attribution_required: boolean;
-  attribution_text: string;
-  licence_terms_ref: string;
-  licence_expires_on: string;
-};
-
-const BASES: RightsBasis[] = ["UNKNOWN", "PUBLIC_DOMAIN", "LICENSED", "OWNED", "PROVIDER_TERMS"];
 const KINDS: EvidenceKind[] = [
   "LICENCE_DOCUMENT", "PROVIDER_TERMS_SNAPSHOT", "PURCHASE_RECEIPT",
   "SOURCE_PAGE", "CORRESPONDENCE", "OTHER",
 ];
-
-const tri = (v: boolean | null): Tri => (v === null ? "" : v ? "true" : "false");
-const fromTri = (v: Tri): boolean | null => (v === "" ? null : v === "true");
-
-function toForm(r: Rights): Form {
-  return {
-    composition_basis: r.composition_basis,
-    recording_basis: r.recording_basis,
-    commercial: tri(r.commercial_use_allowed),
-    youtube: tri(r.youtube_use_allowed),
-    attribution_required: r.attribution_required,
-    attribution_text: r.attribution_text ?? "",
-    licence_terms_ref: r.licence_terms_ref ?? "",
-    licence_expires_on: r.licence_expires_on ?? "",
-  };
-}
+const COVERAGE: EvidenceCoverage[] = ["COMPOSITION", "RECORDING", "BOTH"];
+const COVERAGE_LABELS: Record<EvidenceCoverage, string> = {
+  COMPOSITION: "Composition",
+  RECORDING: "Recording",
+  BOTH: "Both",
+};
+const SCOPE_TITLES: Record<LicenceScope, string> = {
+  COMPOSITION: "Composition",
+  RECORDING: "Recording",
+};
 
 const field =
   "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm";
@@ -58,13 +44,14 @@ const secondary =
 export default function TrackRightsPage() {
   const { id } = useParams<{ id: string }>();
   const [track, setTrack] = useState<TrackDetail | null>(null);
-  const [form, setForm] = useState<Form | null>(null);
   const [problem, setProblem] = useState<{ message: string; blockers: string[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [evKind, setEvKind] = useState<EvidenceKind>("PROVIDER_TERMS_SNAPSHOT");
+  const [evAppliesTo, setEvAppliesTo] = useState<EvidenceCoverage>("BOTH");
   const [evDesc, setEvDesc] = useState("");
   const [evRef, setEvRef] = useState("");
   const [comments, setComments] = useState("");
+  const [revokeReason, setRevokeReason] = useState("");
   const [canReview, setCanReview] = useState(false);
 
   useEffect(() => {
@@ -78,9 +65,7 @@ export default function TrackRightsPage() {
     api
       .getTrack(id)
       .then((t) => {
-        if (cancelled) return;
-        setTrack(t);
-        setForm(toForm(t.rights));
+        if (!cancelled) setTrack(t);
       })
       .catch((e: Error) => {
         if (!cancelled) {
@@ -100,9 +85,7 @@ export default function TrackRightsPage() {
     setBusy(true);
     setProblem(null);
     try {
-      const t = await action();
-      setTrack(t);
-      setForm(toForm(t.rights));
+      setTrack(await action());
     } catch (e) {
       setProblem(
         e instanceof ApiError
@@ -114,27 +97,18 @@ export default function TrackRightsPage() {
     }
   }
 
-  const set = <K extends keyof Form>(key: K, value: Form[K]) =>
-    setForm((f) => (f ? { ...f, [key]: value } : f));
+  const saveLicence =
+    (scope: LicenceScope) => (payload: LicencePayload) =>
+      run(() => api.updateLicence(id, scope, payload));
 
-  const save = () => {
-    if (!form) return;
-    void run(() =>
-      api.updateRights(id, {
-        composition_basis: form.composition_basis,
-        recording_basis: form.recording_basis,
-        commercial_use_allowed: fromTri(form.commercial),
-        youtube_use_allowed: fromTri(form.youtube),
-        attribution_required: form.attribution_required,
-        attribution_text: form.attribution_text || null,
-        licence_terms_ref: form.licence_terms_ref || null,
-        licence_expires_on: form.licence_expires_on || null,
-      }),
-    );
-  };
   const addEvidence = () =>
     void run(async () => {
-      const t = await api.addEvidence(id, { kind: evKind, description: evDesc, reference: evRef });
+      const t = await api.addEvidence(id, {
+        applies_to: evAppliesTo,
+        kind: evKind,
+        description: evDesc,
+        reference: evRef,
+      });
       setEvDesc("");
       setEvRef("");
       return t;
@@ -146,8 +120,14 @@ export default function TrackRightsPage() {
       setComments("");
       return t;
     });
+  const revoke = () =>
+    void run(async () => {
+      const t = await api.revokeRights(id, revokeReason);
+      setRevokeReason("");
+      return t;
+    });
 
-  if (!track || !form) {
+  if (!track) {
     return problem ? (
       <p role="alert" className="text-sm text-red-400">{problem.message}</p>
     ) : (
@@ -192,74 +172,28 @@ export default function TrackRightsPage() {
         )}
       </section>
 
-      <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
-        <h2 className="font-semibold">Rights details</h2>
-        <p className="mt-1 text-xs text-neutral-400">
-          Editing an approved track sends it back to review.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={label}>Composition rights basis</label>
-            <select className={field} value={form.composition_basis}
-              onChange={(e) => set("composition_basis", e.target.value as RightsBasis)}>
-              {BASES.map((b) => <option key={b} value={b}>{b.replace("_", " ")}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className={label}>Recording rights basis</label>
-            <select className={field} value={form.recording_basis}
-              onChange={(e) => set("recording_basis", e.target.value as RightsBasis)}>
-              {BASES.map((b) => <option key={b} value={b}>{b.replace("_", " ")}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className={label}>Commercial use allowed</label>
-            <select className={field} value={form.commercial}
-              onChange={(e) => set("commercial", e.target.value as Tri)}>
-              <option value="">Not confirmed</option>
-              <option value="true">Yes</option>
-              <option value="false">No</option>
-            </select>
-          </div>
-          <div>
-            <label className={label}>YouTube use allowed</label>
-            <select className={field} value={form.youtube}
-              onChange={(e) => set("youtube", e.target.value as Tri)}>
-              <option value="">Not confirmed</option>
-              <option value="true">Yes</option>
-              <option value="false">No</option>
-            </select>
-          </div>
-          <div className="sm:col-span-2">
-            <label className={label}>Licence or provider-terms reference</label>
-            <input className={field} value={form.licence_terms_ref}
-              onChange={(e) => set("licence_terms_ref", e.target.value)}
-              placeholder="e.g. Provider terms v3, paid plan, captured 2026-11-20" />
-          </div>
-          <div>
-            <label className={label}>Licence expires on (optional)</label>
-            <input type="date" className={field} value={form.licence_expires_on}
-              onChange={(e) => set("licence_expires_on", e.target.value)} />
-          </div>
-          <div className="flex items-end">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={form.attribution_required}
-                onChange={(e) => set("attribution_required", e.target.checked)} />
-              Attribution required
-            </label>
-          </div>
-          {form.attribution_required && (
-            <div className="sm:col-span-2">
-              <label className={label}>Attribution text</label>
-              <input className={field} value={form.attribution_text}
-                onChange={(e) => set("attribution_text", e.target.value)} />
-            </div>
-          )}
-        </div>
-        <button className={`${primary} mt-4`} disabled={busy} onClick={save}>
-          Save rights details
-        </button>
-      </section>
+      {LICENCE_SCOPES.map((scope) => {
+        const licence = track.licences.find((l) => l.scope === scope);
+        return (
+          <section
+            key={scope}
+            className="rounded-xl border border-neutral-800 bg-neutral-900 p-5"
+          >
+            <h2 className="font-semibold">{SCOPE_TITLES[scope]} licence</h2>
+            <p className="mt-1 text-xs text-neutral-400">
+              Editing an approved track sends it back to review.
+              {licence && ` Last updated ${new Date(licence.updated_at).toLocaleString()}.`}
+            </p>
+            <LicenceForm
+              key={`${scope}:${licence?.updated_at ?? "new"}`}
+              scope={scope}
+              licence={licence}
+              disabled={busy}
+              onSubmit={saveLicence(scope)}
+            />
+          </section>
+        );
+      })}
 
       <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
         <h2 className="font-semibold">Evidence</h2>
@@ -269,15 +203,19 @@ export default function TrackRightsPage() {
             <li key={e.id} className="rounded-lg bg-neutral-800/60 p-3">
               <p>{e.description}</p>
               <p className="mt-1 break-all text-xs text-neutral-400">
-                {e.kind.replace(/_/g, " ")} · {e.reference} · added by {e.added_by}
+                {e.kind.replace(/_/g, " ")} · {COVERAGE_LABELS[e.applies_to]} · {e.reference} · added by {e.added_by}
               </p>
             </li>
           ))}
         </ul>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
           <select className={field} value={evKind}
             onChange={(e) => setEvKind(e.target.value as EvidenceKind)}>
             {KINDS.map((k) => <option key={k} value={k}>{k.replace(/_/g, " ")}</option>)}
+          </select>
+          <select className={field} value={evAppliesTo}
+            onChange={(e) => setEvAppliesTo(e.target.value as EvidenceCoverage)}>
+            {COVERAGE.map((c) => <option key={c} value={c}>{COVERAGE_LABELS[c]}</option>)}
           </select>
           <input className={field} placeholder="Description" value={evDesc}
             onChange={(e) => setEvDesc(e.target.value)} />
@@ -318,6 +256,20 @@ export default function TrackRightsPage() {
             )}
           </div>
         </div>
+        {status === "APPROVED" && canReview && (
+          <div className="mt-4 border-t border-neutral-800 pt-4">
+            <label className={label}>Revoke approval (reason required)</label>
+            <div className="flex gap-3">
+              <input className={`${field} flex-1`} value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="Why is this approval being revoked?" />
+              <button className={secondary} disabled={busy || !revokeReason.trim()}
+                onClick={revoke}>
+                Revoke
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">

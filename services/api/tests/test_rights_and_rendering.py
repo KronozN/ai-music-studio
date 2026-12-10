@@ -1,6 +1,7 @@
 from datetime import date, timedelta
+from uuid import uuid4
 
-from app.models import RightsEvidence, Track, TrackRights
+from app.models import LicenseEvidence, MusicLicense, Track
 from app.services.rights import unmet_requirements
 
 P = "/api/v1"
@@ -21,31 +22,44 @@ def make_track(client, source_type="AI_GENERATED", title="Quiet morning") -> str
     return r.json()["id"]
 
 
-def complete_rights(client, track_id, **overrides):
-    body = {
-        "composition_basis": "PROVIDER_TERMS",
-        "recording_basis": "PROVIDER_TERMS",
-        "commercial_use_allowed": True,
-        "youtube_use_allowed": True,
-        "attribution_required": False,
-        "licence_terms_ref": "Provider terms v3, paid plan",
-        **overrides,
-    }
-    r = client.put(f"{P}/tracks/{track_id}/rights", json=body)
-    assert r.status_code == 200, r.text
-    return r.json()
+def complete_rights(client, track_id, composition=None, recording=None, **both):
+    """Fill in both scopes. `both` applies to each; `composition`/`recording` override one."""
+    result = None
+    for scope, specific in (("COMPOSITION", composition), ("RECORDING", recording)):
+        body = {
+            "basis": "PROVIDER_TERMS",
+            "commercial_use_allowed": True,
+            "youtube_use_allowed": True,
+            "attribution_required": False,
+            "terms_ref": "Provider terms v3, paid plan",
+            **both,
+            **(specific or {}),
+        }
+        r = client.put(f"{P}/tracks/{track_id}/licences/{scope}", json=body)
+        assert r.status_code == 200, r.text
+        result = r.json()
+    return result
 
 
-def add_evidence(client, track_id):
+def add_evidence(client, track_id, applies_to="BOTH"):
     r = client.post(
         f"{P}/tracks/{track_id}/evidence",
         json={
             "kind": "PROVIDER_TERMS_SNAPSHOT",
             "description": "Terms page capture",
             "reference": "https://example.com/terms",
+            "applies_to": applies_to,
         },
     )
     assert r.status_code == 201, r.text
+
+
+def revoke(client, track_id, reason):
+    return client.post(f"{P}/tracks/{track_id}/rights/revoke", json={"reason": reason})
+
+
+def detail(client, track_id):
+    return client.get(f"{P}/tracks/{track_id}").json()
 
 
 def submit(client, track_id):
@@ -88,8 +102,11 @@ def test_new_track_is_pending_and_cannot_be_submitted(client):
 def test_public_domain_composition_does_not_cover_the_recording(client):
     track_id = make_track(client, "PUBLIC_DOMAIN", "Nocturne")
     complete_rights(
-        client, track_id, composition_basis="PUBLIC_DOMAIN",
-        recording_basis="UNKNOWN", licence_terms_ref=None,
+        client,
+        track_id,
+        composition={"basis": "PUBLIC_DOMAIN"},
+        recording={"basis": "UNKNOWN"},
+        terms_ref=None,
     )
     add_evidence(client, track_id)
     r = submit(client, track_id)
@@ -99,7 +116,7 @@ def test_public_domain_composition_does_not_cover_the_recording(client):
 
 def test_ai_track_requires_terms_reference(client):
     track_id = make_track(client)
-    complete_rights(client, track_id, licence_terms_ref=None)
+    complete_rights(client, track_id, terms_ref=None)
     add_evidence(client, track_id)
     r = submit(client, track_id)
     assert r.status_code == 409
@@ -127,7 +144,7 @@ def test_audit_trail_records_each_step(client):
 
 def test_editing_approved_rights_invalidates_approval(client):
     track_id = approved_track(client)
-    complete_rights(client, track_id, licence_terms_ref="Provider terms v4")
+    complete_rights(client, track_id, terms_ref="Provider terms v4")
     assert status_of(client, track_id) == "PENDING_REVIEW"
 
 
@@ -139,19 +156,32 @@ def test_identical_save_keeps_approval(client):
 
 def test_expired_licence_is_detected():
     track = Track(title="x", source_type="LICENSED", rights_status="APPROVED")
-    track.rights = TrackRights(
-        composition_basis="LICENSED", recording_basis="LICENSED",
-        commercial_use_allowed=True, youtube_use_allowed=True,
-        attribution_required=False, licence_terms_ref="Licence #1",
-        licence_expires_on=date(2029, 12, 31),
-    )
+    track.licences = [
+        MusicLicense(
+            scope=scope,
+            basis="LICENSED",
+            commercial_use_allowed=True,
+            youtube_use_allowed=True,
+            attribution_required=False,
+            terms_ref="Licence #1",
+            valid_until=date(2029, 12, 31),
+        )
+        for scope in ("COMPOSITION", "RECORDING")
+    ]
     track.evidence.append(
-        RightsEvidence(kind="LICENCE_DOCUMENT", description="d", reference="r", added_by="t")
+        LicenseEvidence(
+            applies_to="BOTH",
+            kind="LICENCE_DOCUMENT",
+            description="d",
+            reference="r",
+            added_by="t",
+            added_by_id=uuid4(),
+        )
     )
     assert unmet_requirements(track, today=date(2029, 12, 31)) == []
     assert any("expired" in m.lower() for m in unmet_requirements(track, today=date(2030, 1, 1)))
 
-    track.rights.licence_expires_on = date.today() - timedelta(days=1)
+    track.licences[1].valid_until = date.today() - timedelta(days=1)
     assert track.effective_rights_status == "EXPIRED"
 
 
@@ -207,7 +237,7 @@ def test_approved_playlist_renders_and_records_manifest(client):
     body = r.json()
     assert body["status"] == "QUEUED" and body["requested_by"] == ACTOR
     assert body["manifest"][0]["track_id"] == track_id
-    assert body["manifest"][0]["approval_event_id"] is not None
+    assert body["manifest"][0]["approval_id"] is not None
 
 
 def test_one_unapproved_track_blocks_an_otherwise_approved_playlist(client):
@@ -223,6 +253,84 @@ def test_edit_after_approval_blocks_render_again(client):
     playlist_id = make_playlist(client)
     track_id = approved_track(client)
     add_to_playlist(client, playlist_id, track_id)
-    complete_rights(client, track_id, licence_terms_ref="Provider terms v4")
+    complete_rights(client, track_id, terms_ref="Provider terms v4")
     r = client.post(f"{P}/playlists/{playlist_id}/render-requests", json={"render_type": "FINAL"})
     assert r.status_code == 409
+
+
+# ---------- scoped licences, evidence and approvals ----------
+def test_new_track_has_a_blank_licence_for_each_scope(client):
+    track_id = make_track(client)
+    licences = detail(client, track_id)["licences"]
+    assert [(item["scope"], item["basis"]) for item in licences] == [
+        ("COMPOSITION", "UNKNOWN"),
+        ("RECORDING", "UNKNOWN"),
+    ]
+
+
+def test_unknown_scope_is_rejected(client):
+    track_id = make_track(client)
+    r = client.put(f"{P}/tracks/{track_id}/licences/MASTER", json={"basis": "OWNED"})
+    assert r.status_code == 422
+
+
+def test_licence_validity_range_must_be_ordered(client):
+    track_id = make_track(client)
+    body = {"basis": "OWNED", "valid_from": "2027-01-01", "valid_until": "2026-01-01"}
+    assert client.put(f"{P}/tracks/{track_id}/licences/RECORDING", json=body).status_code == 422
+
+
+def test_evidence_must_name_what_it_covers(client):
+    track_id = make_track(client)
+    r = client.post(
+        f"{P}/tracks/{track_id}/evidence",
+        json={"kind": "OTHER", "description": "d", "reference": "r"},
+    )
+    assert r.status_code == 422
+
+
+def test_evidence_for_one_scope_blocks_submission_of_the_other(client):
+    track_id = make_track(client)
+    complete_rights(client, track_id)
+    add_evidence(client, track_id, "COMPOSITION")
+    r = submit(client, track_id)
+    assert r.status_code == 409
+    assert r.json()["blockers"] == ["Recording: no evidence has been attached."]
+
+
+def test_approval_is_recorded_with_its_reviewer(client):
+    track_id = approved_track(client)
+    approvals = detail(client, track_id)["approvals"]
+    assert [a["decision"] for a in approvals] == ["APPROVED"]
+    assert approvals[0]["decided_by"] == ACTOR
+    assert approvals[0]["self_approved"] is True  # solo workspace
+
+
+def test_revoke_returns_an_approved_track_to_rejected(client):
+    playlist_id = make_playlist(client)
+    track_id = approved_track(client)
+    add_to_playlist(client, playlist_id, track_id)
+
+    r = revoke(client, track_id, "Licence withdrawn by provider")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["rights_status"] == "REJECTED"
+    assert [a["decision"] for a in body["approvals"]] == ["APPROVED", "REVOKED"]
+    assert body["events"][-1]["event"] == "REVOKED"
+
+    blocked = client.post(
+        f"{P}/playlists/{playlist_id}/render-requests", json={"render_type": "FINAL"}
+    )
+    assert blocked.status_code == 409
+
+
+def test_revoke_needs_a_reason(client):
+    track_id = approved_track(client)
+    assert revoke(client, track_id, "   ").status_code == 422
+    assert client.post(f"{P}/tracks/{track_id}/rights/revoke", json={}).status_code == 422
+    assert status_of(client, track_id) == "APPROVED"
+
+
+def test_only_approved_tracks_can_be_revoked(client):
+    track_id = make_track(client)
+    assert revoke(client, track_id, "No longer wanted").status_code == 409
