@@ -136,6 +136,7 @@ export default function TrackRightsPage() {
   }
 
   const status = track.rights_status;
+  const unmetRequirements = track.unmet_requirements ?? [];
 
   return (
     <div className="max-w-3xl space-y-8">
@@ -163,11 +164,11 @@ export default function TrackRightsPage() {
 
       <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
         <h2 className="font-semibold">Checklist</h2>
-        {track.unmet_requirements.length === 0 ? (
+        {unmetRequirements.length === 0 ? (
           <p className="mt-2 text-sm text-emerald-300">All requirements are met.</p>
         ) : (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-200">
-            {track.unmet_requirements.map((u) => <li key={u}>{u}</li>)}
+            {unmetRequirements.map((u) => <li key={u}>{u}</li>)}
           </ul>
         )}
       </section>

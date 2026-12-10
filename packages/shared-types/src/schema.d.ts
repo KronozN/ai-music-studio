@@ -347,7 +347,7 @@ export interface components {
              * Self Approved
              * @default false
              */
-            self_approved: boolean;
+            self_approved?: boolean;
             /** To Status */
             to_status: string;
         };
@@ -447,7 +447,7 @@ export interface components {
              * Attribution Required
              * @default false
              */
-            attribution_required: boolean;
+            attribution_required?: boolean;
             /** Attribution Text */
             attribution_text?: string | null;
             basis: components["schemas"]["RightsBasis"];
@@ -469,7 +469,7 @@ export interface components {
              * Territory
              * @default WORLDWIDE
              */
-            territory: string;
+            territory?: string;
             /** Valid From */
             valid_from?: string | null;
             /** Valid Until */
@@ -572,7 +572,7 @@ export interface components {
         /** RenderRequestCreate */
         RenderRequestCreate: {
             /** @default PREVIEW */
-            render_type: components["schemas"]["RenderType"];
+            render_type?: components["schemas"]["RenderType"];
         };
         /** RenderRequestRead */
         RenderRequestRead: {
@@ -672,7 +672,7 @@ export interface components {
              * Unmet Requirements
              * @default []
              */
-            unmet_requirements: string[];
+            unmet_requirements?: string[];
         };
         /** TrackRead */
         TrackRead: {
