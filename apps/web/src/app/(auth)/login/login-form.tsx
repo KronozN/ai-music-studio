@@ -1,5 +1,6 @@
 "use client";
 
+import { ClearQueryCache } from "@/components/clear-query-cache";
 import { useActionState } from "react";
 import { signIn } from "@/lib/auth/actions";
 
@@ -11,6 +12,7 @@ export function LoginForm({ next }: { next: string }) {
 
   return (
     <form action={formAction} className="space-y-4">
+      <ClearQueryCache />
       <input type="hidden" name="next" value={next} />
       <div>
         <label htmlFor="email" className="mb-1 block text-xs text-neutral-400">

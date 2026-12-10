@@ -144,5 +144,6 @@ describe("track hooks", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(queryClient.getQueryData(queryKeys.track("t1"))).toEqual(updated);
+
   });
 });
