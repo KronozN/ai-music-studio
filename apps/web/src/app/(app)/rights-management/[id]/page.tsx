@@ -2,27 +2,16 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import {
-  api,
-  ApiError,
-  type EvidenceCoverage,
-  type EvidenceKind,
-  type LicenceScope,
-  type TrackDetail,
-} from "@/lib/api";
-import { StatusBadge } from "@/components/status-badge";
-import { LicenceForm } from "@/features/rights/licence-form";
-import {
-  LICENCE_SCOPES,
-  type LicencePayload,
-} from "@/features/rights/licence-schema";
+import { Button } from "@/components/ui/button";
 
-const KINDS: EvidenceKind[] = [
-  "LICENCE_DOCUMENT", "PROVIDER_TERMS_SNAPSHOT", "PURCHASE_RECEIPT",
-  "SOURCE_PAGE", "CORRESPONDENCE", "OTHER",
-];
-const COVERAGE: EvidenceCoverage[] = ["COMPOSITION", "RECORDING", "BOTH"];
+import { StatusBadge } from "@/components/status-badge";
+import { EvidenceForm } from "@/features/rights/evidence-form";
+import { LicenceForm } from "@/features/rights/licence-form";
+import { LICENCE_SCOPES } from "@/features/rights/licence-schema";
+import { ReviewPanel } from "@/features/rights/review-panel";
+import type { EvidenceCoverage, LicenceScope } from "@/lib/api";
+import { useMe, useTrack } from "@/lib/query/hooks";
+
 const COVERAGE_LABELS: Record<EvidenceCoverage, string> = {
   COMPOSITION: "Composition",
   RECORDING: "Recording",
@@ -33,113 +22,57 @@ const SCOPE_TITLES: Record<LicenceScope, string> = {
   RECORDING: "Recording",
 };
 
-const field =
-  "w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm";
-const label = "mb-1 block text-xs text-neutral-400";
-const primary =
-  "rounded-lg bg-violet-500 px-4 py-2 text-sm font-medium text-white hover:bg-violet-400 disabled:opacity-50";
-const secondary =
-  "rounded-lg border border-neutral-700 px-4 py-2 text-sm hover:bg-neutral-800 disabled:opacity-50";
+const card = "rounded-xl border border-neutral-800 bg-neutral-900 p-5";
 
 export default function TrackRightsPage() {
   const { id } = useParams<{ id: string }>();
-  const [track, setTrack] = useState<TrackDetail | null>(null);
-  const [problem, setProblem] = useState<{ message: string; blockers: string[] } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [evKind, setEvKind] = useState<EvidenceKind>("PROVIDER_TERMS_SNAPSHOT");
-  const [evAppliesTo, setEvAppliesTo] = useState<EvidenceCoverage>("BOTH");
-  const [evDesc, setEvDesc] = useState("");
-  const [evRef, setEvRef] = useState("");
-  const [comments, setComments] = useState("");
-  const [revokeReason, setRevokeReason] = useState("");
-  const [canReview, setCanReview] = useState(false);
+  const trackQuery = useTrack(id);
+  const me = useMe();
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .me()
-      .then((me) => {
-        if (!cancelled) setCanReview(me.permissions.includes("REVIEW_RIGHTS"));
-      })
-      .catch(() => undefined);
-    api
-      .getTrack(id)
-      .then((t) => {
-        if (!cancelled) setTrack(t);
-      })
-      .catch((e: Error) => {
-        if (!cancelled) {
-          setProblem(
-            e instanceof ApiError
-              ? { message: e.message, blockers: e.blockers }
-              : { message: "Unexpected error", blockers: [] },
-          );
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
+  // Until the person's permissions load (or if they fail to), the page is read-only.
+  const permissions = me.data?.permissions ?? [];
+  const canEdit = permissions.includes("EDIT_CONTENT");
+  const canReview = permissions.includes("REVIEW_RIGHTS");
 
-  async function run(action: () => Promise<TrackDetail>) {
-    setBusy(true);
-    setProblem(null);
-    try {
-      setTrack(await action());
-    } catch (e) {
-      setProblem(
-        e instanceof ApiError
-          ? { message: e.message, blockers: e.blockers }
-          : { message: "Unexpected error", blockers: [] },
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const saveLicence =
-    (scope: LicenceScope) => (payload: LicencePayload) =>
-      run(() => api.updateLicence(id, scope, payload));
-
-  const addEvidence = () =>
-    void run(async () => {
-      const t = await api.addEvidence(id, {
-        applies_to: evAppliesTo,
-        kind: evKind,
-        description: evDesc,
-        reference: evRef,
-      });
-      setEvDesc("");
-      setEvRef("");
-      return t;
-    });
-  const submit = () => void run(() => api.submitRights(id));
-  const decide = (d: "APPROVED" | "REJECTED") =>
-    void run(async () => {
-      const t = await api.decideRights(id, d, comments.trim() || null);
-      setComments("");
-      return t;
-    });
-  const revoke = () =>
-    void run(async () => {
-      const t = await api.revokeRights(id, revokeReason);
-      setRevokeReason("");
-      return t;
-    });
-
+  // Data first: a failed background refetch keeps the last loaded track on screen.
+  const track = trackQuery.data;
   if (!track) {
-    return problem ? (
-      <p role="alert" className="text-sm text-red-400">{problem.message}</p>
+    return trackQuery.isError ? (
+      <p role="alert" className="text-sm text-red-400">
+        {trackQuery.error.message}
+      </p>
     ) : (
       <p className="text-sm text-neutral-500">Loading…</p>
     );
   }
 
-  const status = track.rights_status;
   const unmetRequirements = track.unmet_requirements ?? [];
 
   return (
-    <div className="max-w-3xl space-y-8">
+    <div key={track.id} className="max-w-3xl space-y-8">
+      {trackQuery.isError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-red-400/30 bg-red-400/5 p-3 text-sm text-red-300"
+        >
+          Could not refresh this track ({trackQuery.error.message}). Showing the last loaded
+          version.
+        </p>
+      )}
+      {me.isError && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 rounded-lg border border-red-400/30 bg-red-400/5 p-3 text-sm text-red-300"
+        >
+          <p>
+            Could not check your permissions ({me.error.message}). Editing and review actions are
+            unavailable.
+          </p>
+          <Button type="button" variant="outline" onClick={() => void me.refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
       <div>
         <Link href="/rights-management" className="text-xs text-violet-300 hover:underline">
           ← All tracks
@@ -151,139 +84,120 @@ export default function TrackRightsPage() {
         <p className="mt-1 text-xs text-neutral-400">{track.source_type.replace("_", " ")}</p>
       </div>
 
-      {problem && (
-        <div role="alert" className="rounded-xl border border-red-400/30 bg-red-400/5 p-4 text-sm">
-          <p className="font-medium text-red-300">{problem.message}</p>
-          {problem.blockers.length > 0 && (
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-red-200">
-              {problem.blockers.map((b) => <li key={b}>{b}</li>)}
-            </ul>
-          )}
-        </div>
-      )}
-
-      <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+      <section className={card}>
         <h2 className="font-semibold">Checklist</h2>
         {unmetRequirements.length === 0 ? (
           <p className="mt-2 text-sm text-emerald-300">All requirements are met.</p>
         ) : (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-200">
-            {unmetRequirements.map((u) => <li key={u}>{u}</li>)}
+            {unmetRequirements.map((requirement) => (
+              <li key={requirement}>{requirement}</li>
+            ))}
           </ul>
         )}
       </section>
 
       {LICENCE_SCOPES.map((scope) => {
-        const licence = track.licences.find((l) => l.scope === scope);
+        const licence = track.licences.find((item) => item.scope === scope);
         return (
-          <section
-            key={scope}
-            className="rounded-xl border border-neutral-800 bg-neutral-900 p-5"
-          >
+          <section key={scope} className={card}>
             <h2 className="font-semibold">{SCOPE_TITLES[scope]} licence</h2>
             <p className="mt-1 text-xs text-neutral-400">
               Editing an approved track sends it back to review.
               {licence && ` Last updated ${new Date(licence.updated_at).toLocaleString()}.`}
             </p>
-            <LicenceForm
-              key={`${scope}:${licence?.updated_at ?? "new"}`}
-              scope={scope}
-              licence={licence}
-              disabled={busy}
-              onSubmit={saveLicence(scope)}
-            />
+            {licence ? (
+              <LicenceForm
+                trackId={track.id}
+                scope={scope}
+                licence={licence}
+                canEdit={canEdit}
+              />
+            ) : (
+              <p className="mt-3 text-sm text-neutral-500">No licence record found.</p>
+            )}
           </section>
         );
       })}
 
-      <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+      <section className={card}>
         <h2 className="font-semibold">Evidence</h2>
         <ul className="mt-3 space-y-2 text-sm">
           {track.evidence.length === 0 && <li className="text-neutral-500">None attached.</li>}
-          {track.evidence.map((e) => (
-            <li key={e.id} className="rounded-lg bg-neutral-800/60 p-3">
-              <p>{e.description}</p>
+          {track.evidence.map((item) => (
+            <li key={item.id} className="rounded-lg bg-neutral-800/60 p-3">
+              <p>{item.description}</p>
               <p className="mt-1 break-all text-xs text-neutral-400">
-                {e.kind.replace(/_/g, " ")} · {COVERAGE_LABELS[e.applies_to]} · {e.reference} · added by {e.added_by}
+                {item.kind.replace(/_/g, " ")} · {COVERAGE_LABELS[item.applies_to]} ·{" "}
+                {item.reference} · added by {item.added_by}
               </p>
             </li>
           ))}
         </ul>
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <select className={field} value={evKind}
-            onChange={(e) => setEvKind(e.target.value as EvidenceKind)}>
-            {KINDS.map((k) => <option key={k} value={k}>{k.replace(/_/g, " ")}</option>)}
-          </select>
-          <select className={field} value={evAppliesTo}
-            onChange={(e) => setEvAppliesTo(e.target.value as EvidenceCoverage)}>
-            {COVERAGE.map((c) => <option key={c} value={c}>{COVERAGE_LABELS[c]}</option>)}
-          </select>
-          <input className={field} placeholder="Description" value={evDesc}
-            onChange={(e) => setEvDesc(e.target.value)} />
-          <input className={field} placeholder="URL or storage path" value={evRef}
-            onChange={(e) => setEvRef(e.target.value)} />
-        </div>
-        <button className={`${secondary} mt-3`} disabled={busy || !evDesc.trim() || !evRef.trim()}
-          onClick={addEvidence}>
-          Add evidence
-        </button>
+        {canEdit && <EvidenceForm trackId={track.id} />}
       </section>
 
-      <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+      <section className={card}>
         <h2 className="font-semibold">Review</h2>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <button className={primary} disabled={busy || status !== "PENDING"} onClick={submit}>
-            Submit for review
-          </button>
-        </div>
-        <div className="mt-4">
-          <label className={label}>Reviewer comments (required to reject)</label>
-          <textarea className={field} rows={2} value={comments}
-            onChange={(e) => setComments(e.target.value)} />
-          <div className="mt-3 flex gap-3">
-            <button className={primary} disabled={busy || status !== "PENDING_REVIEW" || !canReview}
-              onClick={() => decide("APPROVED")}>
-              Approve
-            </button>
-            <button className={secondary}
-              disabled={busy || status !== "PENDING_REVIEW" || !comments.trim() || !canReview}
-              onClick={() => decide("REJECTED")}>
-              Reject
-            </button>
-            {!canReview && (
-              <p className="mt-2 text-xs text-neutral-500">
-                Your role cannot approve or reject rights.
-              </p>
-            )}
-          </div>
-        </div>
-        {status === "APPROVED" && canReview && (
-          <div className="mt-4 border-t border-neutral-800 pt-4">
-            <label className={label}>Revoke approval (reason required)</label>
-            <div className="flex gap-3">
-              <input className={`${field} flex-1`} value={revokeReason}
-                onChange={(e) => setRevokeReason(e.target.value)}
-                placeholder="Why is this approval being revoked?" />
-              <button className={secondary} disabled={busy || !revokeReason.trim()}
-                onClick={revoke}>
-                Revoke
-              </button>
-            </div>
-          </div>
+        {me.isSuccess ? (
+          <ReviewPanel
+            // A status change (after any successful action, or a teammate's) remounts the panel,
+            // so an error or comment from the previous state never carries over.
+            key={`${track.id}:${track.rights_status}`}
+            trackId={track.id}
+            status={track.rights_status}
+            blockers={unmetRequirements}
+            canSubmit={canEdit}
+            canReview={canReview}
+          />
+        ) : (
+          <p className="mt-3 text-sm text-neutral-500">
+            {me.isError
+              ? "Review actions are unavailable until your permissions load."
+              : "Checking permissions…"}
+          </p>
         )}
       </section>
 
-      <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
+      <section className={card}>
+        <h2 className="font-semibold">Approvals</h2>
+        <ul className="mt-3 space-y-2 text-sm">
+          {track.approvals.length === 0 && <li className="text-neutral-500">No decisions yet.</li>}
+          {[...track.approvals]
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            .map((approval) => (
+              <li key={approval.id} className="rounded-lg bg-neutral-800/60 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusBadge status={approval.decision} />
+                  <span className="text-xs text-neutral-400">
+                    {approval.decided_by} · {new Date(approval.created_at).toLocaleString()}
+                  </span>
+                  {approval.self_approved && (
+                    <span className="text-xs text-amber-300">self-approved</span>
+                  )}
+                </div>
+                {approval.comments && <p className="mt-2 text-neutral-300">{approval.comments}</p>}
+              </li>
+            ))}
+        </ul>
+      </section>
+
+      <section className={card}>
         <h2 className="font-semibold">Audit trail</h2>
         <ul className="mt-3 space-y-2 text-xs text-neutral-300">
-          {[...track.events].reverse().map((e) => (
-            <li key={e.id}>
-              <span className="text-neutral-500">{new Date(e.created_at).toLocaleString()}</span>
-              {" · "}<strong>{e.event.replace(/_/g, " ")}</strong>
-              {e.from_status !== e.to_status && ` (${e.from_status ?? "–"} → ${e.to_status})`}
+          {[...track.events].reverse().map((event) => (
+            <li key={event.id}>
+              <span className="text-neutral-500">
+                {new Date(event.created_at).toLocaleString()}
+              </span>
               {" · "}
-              {e.actor}{e.self_approved && <span className="text-amber-300"> · self-approved</span>}
-              {e.comments && <span className="text-neutral-400"> — {e.comments}</span>}
+              <strong>{event.event.replace(/_/g, " ")}</strong>
+              {event.from_status !== event.to_status &&
+                ` (${event.from_status ?? "–"} → ${event.to_status})`}
+              {" · "}
+              {event.actor}
+              {event.self_approved && <span className="text-amber-300"> · self-approved</span>}
+              {event.comments && <span className="text-neutral-400"> — {event.comments}</span>}
             </li>
           ))}
         </ul>
