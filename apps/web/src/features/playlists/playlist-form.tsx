@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRef, type FormEvent } from "react";
+import { useRef, type SyntheticEvent } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -20,23 +20,31 @@ export function PlaylistForm() {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<PlaylistFormValues>({
     resolver: zodResolver(playlistFormSchema),
     defaultValues: { name: "", genres: "Lo-fi, Ambient", durationMinutes: "45" },
   });
 
-    const submit = handleSubmit(async (values) => {
-      const payload = toPlaylistCreate(values);
-      try {
-        await create.mutateAsync(payload);
-      } catch {
-        return; // The failure is shown from create.error below.
-      }
-      reset({ name: "", genres: values.genres, durationMinutes: values.durationMinutes });
-    });
+      const submit = handleSubmit(async (values) => {
+    let payload: ReturnType<typeof toPlaylistCreate>;
+    try {
+      payload = toPlaylistCreate(values);
+    } catch {
+      // The values already passed validation, so this is our own mapping failing: say so.
+      setError("root", { message: "Could not prepare this playlist. Try again." });
+      return;
+    }
+    try {
+      await create.mutateAsync(payload);
+    } catch {
+      return; // The failure is shown from create.error below.
+    }
+    reset({ name: "", genres: values.genres, durationMinutes: values.durationMinutes });
+  });
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
     // A second click before the first request returns must not create a duplicate.
     if (inFlight.current) {
       event.preventDefault();
@@ -46,7 +54,7 @@ export function PlaylistForm() {
     void submit(event).finally(() => {
       inFlight.current = false;
     });
-  };
+  }
 
   return (
     <form onSubmit={onSubmit} noValidate className="mt-6 space-y-3">
@@ -94,7 +102,12 @@ export function PlaylistForm() {
           <option value="60">60 minutes</option>
         </select>
       </div>
-
+      
+      {errors.root && (
+        <p role="alert" className="text-sm text-red-400">
+          {errors.root.message}
+        </p>
+      )}
       {create.error && (
         <p role="alert" className="text-sm text-red-400">
           {create.error.message}
