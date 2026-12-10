@@ -488,11 +488,8 @@ export interface components {
             approval_id?: number | null;
             /** Position */
             position: number;
-            /**
-             * Self Approved
-             * @default false
-             */
-            self_approved: boolean;
+            /** Self Approved */
+            self_approved?: boolean | null;
             /** Title */
             title: string;
             /**

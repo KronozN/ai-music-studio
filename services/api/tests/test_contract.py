@@ -33,7 +33,7 @@ def test_render_manifest_is_fully_typed_in_the_schema():
 
 
 def test_a_manifest_from_before_step_1_6_still_loads(client, engine):
-    """Old render requests have no self_approved key. They must still serialise."""
+    """Old render requests have no self_approved key. They must still serialise, as 'not recorded'."""
     playlist_id = client.post(f"{API}/playlists", json=PLAYLIST).json()["id"]
     workspace_id = client.get(f"{API}/me").json()["workspace"]["id"]
     legacy = [{"track_id": str(uuid.uuid4()), "title": "Old", "position": 1, "approval_id": None}]
@@ -54,4 +54,4 @@ def test_a_manifest_from_before_step_1_6_still_loads(client, engine):
 
     response = client.get(f"{API}/playlists/{playlist_id}/render-requests")
     assert response.status_code == 200
-    assert response.json()[0]["manifest"][0]["self_approved"] is False
+    assert response.json()[0]["manifest"][0]["self_approved"] is None

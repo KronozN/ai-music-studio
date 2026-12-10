@@ -41,7 +41,7 @@ class ManifestItem(BaseModel):
     position: int
     approval_event_id: int | None = None
     approval_id: int | None = None  # the approvals row this render relied on (new manifests)
-    self_approved: bool = False  # default covers requests created before Step 1.6
+    self_approved: bool | None = None  # default covers requests created before Step 1.6
 
 
 class RenderRequestRead(BaseModel):

@@ -680,9 +680,15 @@
             "type": "integer"
           },
           "self_approved": {
-            "default": false,
-            "title": "Self Approved",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Self Approved"
           },
           "title": {
             "title": "Title",
