@@ -13,3 +13,4 @@ Task 5: Ruling: added page tests that pin the old page's behaviour first, to cov
 Task 5: Ruling: kept a native select for duration instead of the shadcn Select, since the extra dependency buys nothing yet - cost: none
 Fix-up: root causes: hooks test misnamed hooks.tes.tsx so its 6 tests never ran (Task 3 was marked complete without them); lint rule react-hooks/refs rejected the ref read inside handleSubmit - moved the guard into the onSubmit event handler
 Task 6: complete (commit 7786bc5, tests: pnpm test:web → 9 files, 54 tests passed)
+Graphify batch H1-H5: complete (commit c73834d, tests: pnpm test:web passed)

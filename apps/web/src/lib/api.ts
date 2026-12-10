@@ -64,7 +64,15 @@ function parseRetryAfter(value: string | null): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // Read the session first. A failure here is a sign-in problem, not an outage.
+  let auth: Record<string, string>;
+  try {
+    auth = await authHeaders();
+  } catch {
+    throw new ApiError("Your session could not be read. Sign in again.", 401);
+  }
+
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -72,20 +80,23 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     controller.abort();
   }, REQUEST_TIMEOUT_MS);
 
+  // Keep a caller's own cancellation working: their abort cancels ours.
+  const callerSignal = init?.signal ?? undefined;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal?.aborted) controller.abort();
+  else callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+
   try {
     let res: Response;
     try {
       res = await fetch(`${API_URL}${path}`, {
         ...init,
-        headers: {
-          "Content-Type": "application/json",
-          ...(await authHeaders()),
-          ...init?.headers,
-        },
+        headers: { "Content-Type": "application/json", ...auth, ...init?.headers },
         cache: "no-store",
         signal: controller.signal,
       });
-    } catch {
+    } catch (error) {
+      if (callerSignal?.aborted) throw error; // the caller cancelled: not an outage
       throw timedOut ? timeoutError() : unreachableError();
     }
 
@@ -114,6 +125,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
   } finally {
     clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", onCallerAbort);
   }
 }
 

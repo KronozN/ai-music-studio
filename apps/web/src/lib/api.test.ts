@@ -1,11 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/lib/api";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError, request } from "@/lib/api";
+
+const getSession = vi.hoisted(() => vi.fn())
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
-    auth: { getSession: async () => ({ data: { session: { access_token: "test-token" } } }) },
+    auth: { getSession } 
   }),
 }));
+beforeEach(() => {
+  getSession.mockResolvedValue({ data: { session: { access_token: "test-token" } } });
+});
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -29,6 +34,39 @@ afterEach(() => {
 });
 
 describe("request", () => {
+    it("reports an unreadable session as 401, not as an unreachable API", async () => {
+    getSession.mockRejectedValue(new Error("storage unavailable"));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const error = await failure(api.listPlaylists());
+
+    expect(error.status).toBe(401);
+    expect(error.message).toContain("session");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("lets the caller cancel a request and does not report that as an outage", async () => {
+    const fetchMock = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const caller = new AbortController();
+
+    const pending = failure(request("/playlists", { signal: caller.signal }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    caller.abort();
+    const error = await pending;
+
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect((error as unknown as Error).name).toBe("AbortError");
+  });
+
   it("sends the signed-in user's token and returns the parsed body", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse([{ id: "p1" }]));
     vi.stubGlobal("fetch", fetchMock);
