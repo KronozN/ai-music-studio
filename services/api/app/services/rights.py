@@ -1,7 +1,9 @@
-from uuid import UUID
+import logging
+from uuid import UUID, uuid4
 
-from ams_core.enums import RightsStatus
-from ams_core.licences import LicenceScope
+from ams_core.enums import EvidenceKind, RightsStatus
+from ams_core.evidence_files import CheckedFile, storage_path
+from ams_core.licences import EvidenceCoverage, LicenceScope
 from ams_core.rights_rules import unmet_requirements
 from sqlalchemy.orm import Session
 
@@ -9,7 +11,10 @@ from app.core.security import AuthUser
 from app.models import Approval, LicenseEvidence, MusicLicense, RightsEvent, Track
 from app.schemas import EvidenceCreate, LicenceUpdate, TrackCreate
 from app.services import workspaces
-from app.services.errors import Conflict, PermissionDenied
+from app.services.errors import Conflict, PermissionDenied, Unavailable
+from app.services.storage import EvidenceStorage, StorageError
+
+logger = logging.getLogger(__name__)
 
 
 def _record(
@@ -161,6 +166,65 @@ def add_evidence(db: Session, track: Track, data: EvidenceCreate, actor: AuthUse
         f"{data.applies_to.value} / {data.kind.value}: {data.description}",
     )
     db.commit()
+    db.refresh(track)
+    return track
+
+
+def _discard(storage: EvidenceStorage, path: str) -> None:
+    try:
+        storage.delete(path)
+    except StorageError:
+        logger.warning("Orphaned evidence file left in storage: %s", path)
+
+
+def add_evidence_file(
+    db: Session,
+    track: Track,
+    storage: EvidenceStorage,
+    *,
+    applies_to: EvidenceCoverage,
+    kind: EvidenceKind,
+    description: str,
+    reference: str | None,
+    checked: CheckedFile,
+    content: bytes,
+    actor: AuthUser,
+) -> Track:
+    path = storage_path(track.workspace_id, track.id, uuid4(), checked.content_type)
+    try:
+        storage.put(path, content, checked.content_type)
+    except StorageError as exc:
+        logger.error("Evidence upload failed for track %s: %s", track.id, exc)
+        raise Unavailable("The file could not be stored. Try again.") from exc
+
+    try:
+        track.evidence.append(
+            LicenseEvidence(
+                workspace_id=track.workspace_id,
+                applies_to=applies_to.value,
+                kind=kind.value,
+                description=description,
+                reference=reference,
+                storage_path=path,
+                file_name=checked.file_name,
+                content_type=checked.content_type,
+                size_bytes=checked.size_bytes,
+                sha256=checked.sha256,
+                added_by=actor.label,
+                added_by_id=actor.id,
+            )
+        )
+        _log(
+            track,
+            "EVIDENCE_ADDED",
+            actor,
+            f"{applies_to.value} / {kind.value}: {description} (file: {checked.file_name})",
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        _discard(storage, path)  # a failed save must not leave an orphan file behind
+        raise
     db.refresh(track)
     return track
 

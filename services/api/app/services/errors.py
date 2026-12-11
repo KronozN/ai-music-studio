@@ -13,3 +13,11 @@ class PermissionDenied(Exception):
     def __init__(self, message: str):
         super().__init__(message)
         self.message = message
+
+
+class Unavailable(Exception):
+    """A dependency we need, such as file storage, is not working right now (HTTP 503)."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message

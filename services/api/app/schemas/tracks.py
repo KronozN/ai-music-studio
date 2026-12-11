@@ -122,6 +122,18 @@ class LicenceRead(BaseModel):
 _BLOCKED_URL_SCHEMES = ("javascript:", "data:", "vbscript:", "file:")
 
 
+def validate_reference(value: str) -> str:
+    """A link or note. Script and file URLs are refused; the UI links only http(s)."""
+    value = value.strip()
+    if not value:
+        raise ValueError("reference must not be blank")
+    # Browsers ignore whitespace and control characters inside a URL scheme.
+    squashed = re.sub(r"[\x00-\x20]", "", value).lower()
+    if squashed.startswith(_BLOCKED_URL_SCHEMES):
+        raise ValueError("links must use http or https")
+    return value
+
+
 class EvidenceCreate(BaseModel):
     applies_to: EvidenceCoverage
     kind: EvidenceKind
@@ -138,7 +150,7 @@ class EvidenceCreate(BaseModel):
         squashed = re.sub(r"[\x00-\x20]", "", value).lower()
         if squashed.startswith(_BLOCKED_URL_SCHEMES):
             raise ValueError("links must use http or https")
-        return value
+        return validate_reference(value)
 
 
 class EvidenceRead(BaseModel):
