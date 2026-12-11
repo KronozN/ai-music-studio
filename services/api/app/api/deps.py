@@ -1,5 +1,6 @@
 import logging
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Annotated
 from uuid import UUID
 
@@ -8,6 +9,7 @@ from fastapi import Depends, Header, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.security import (
     AuthError,
     AuthUnavailable,
@@ -17,6 +19,7 @@ from app.core.security import (
 )
 from app.db import get_db
 from app.services import workspaces
+from app.services.storage import EvidenceStorage, SupabaseStorage
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +100,23 @@ def require_permission(permission: Permission):
         return ctx
 
     return dependency
+
+
+@lru_cache
+def _supabase_storage() -> SupabaseStorage:
+    return SupabaseStorage(
+        settings.supabase_url or "",
+        settings.supabase_service_role_key or "",
+        settings.evidence_bucket,
+    )
+
+
+def get_evidence_storage() -> EvidenceStorage:
+    if not (settings.supabase_url and settings.supabase_service_role_key):
+        raise HTTPException(
+            status_code=503, detail="File storage is not configured on this server."
+        )
+    return _supabase_storage()
 
 
 CanRead = Annotated[RequestContext, Depends(require_permission(Permission.READ))]
