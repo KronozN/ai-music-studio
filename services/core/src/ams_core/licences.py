@@ -54,19 +54,13 @@ def _scope_problems(
             f"{label}: a licence or provider-terms reference is required for this source type."
         )
     if licence.attribution_required and not (licence.attribution_text or "").strip():
-        problems.append(
-            f"{label}: attribution is required but no attribution text is recorded."
-        )
+        problems.append(f"{label}: attribution is required but no attribution text is recorded.")
     if not any(_covers(item.applies_to, scope) for item in evidence):
         problems.append(f"{label}: no evidence has been attached.")
     if licence.valid_from is not None and licence.valid_from > today:
-        problems.append(
-            f"{label}: licence is not valid until {licence.valid_from.isoformat()}."
-        )
+        problems.append(f"{label}: licence is not valid until {licence.valid_from.isoformat()}.")
     if licence.valid_until is not None and licence.valid_until < today:
-        problems.append(
-            f"{label}: licence expired on {licence.valid_until.isoformat()}."
-        )
+        problems.append(f"{label}: licence expired on {licence.valid_until.isoformat()}.")
     return problems
 
 
@@ -81,16 +75,12 @@ def unmet_licence_requirements(track: Any, today: date | None = None) -> list[st
     problems: list[str] = []
     for scope in LicenceScope:
         problems.extend(
-            _scope_problems(
-                by_scope.get(scope.value), scope, track.source_type, evidence, today
-            )
+            _scope_problems(by_scope.get(scope.value), scope, track.source_type, evidence, today)
         )
     return problems
 
 
 def earliest_expiry(track: Any) -> date | None:
     """The first date on which any of the track's licences lapses, or None if none do."""
-    dates = [
-        item.valid_until for item in track.licences if item.valid_until is not None
-    ]
+    dates = [item.valid_until for item in track.licences if item.valid_until is not None]
     return min(dates, default=None)

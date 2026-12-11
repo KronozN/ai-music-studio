@@ -15,6 +15,7 @@ from app import models  # noqa: F401  (registers tables on Base.metadata)
 from app.core.security import TokenVerifier, get_token_verifier
 from app.db import Base, get_db
 from app.main import app
+from app.services.storage import StorageError
 from app.tools.migrate import migrate, to_psycopg_url
 
 TEST_DATABASE_URL = os.environ.get(
@@ -157,3 +158,32 @@ def add_member(client, engine, make_token):
         )
 
     return _add
+
+
+class MemoryStorage:
+    """In-memory stand-in for the file store. Tests never touch Supabase."""
+
+    def __init__(self):
+        self.objects: dict[str, tuple[bytes, str]] = {}
+        self.deleted: list[str] = []
+        self.fail_put = False
+        self.fail_get = False
+
+    def put(self, path, data, content_type):
+        if self.fail_put:
+            raise StorageError("put failed")
+        self.objects[path] = (data, content_type)
+
+    def get(self, path):
+        if self.fail_get or path not in self.objects:
+            raise StorageError("get failed")
+        return self.objects[path][0]
+
+    def delete(self, path):
+        self.deleted.append(path)
+        self.objects.pop(path, None)
+
+
+@pytest.fixture
+def storage():
+    return MemoryStorage()

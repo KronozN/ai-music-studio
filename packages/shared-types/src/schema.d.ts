@@ -375,6 +375,8 @@ export interface components {
             /** Added By */
             added_by: string;
             applies_to: components["schemas"]["EvidenceCoverage"];
+            /** Content Type */
+            content_type?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -382,11 +384,17 @@ export interface components {
             created_at: string;
             /** Description */
             description: string;
+            /** File Name */
+            file_name?: string | null;
             /** Id */
             id: number;
             kind: components["schemas"]["EvidenceKind"];
             /** Reference */
-            reference: string;
+            reference: string | null;
+            /** Sha256 */
+            sha256?: string | null;
+            /** Size Bytes */
+            size_bytes?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     supabase_jwks_url: str | None = None
     supabase_jwt_audience: str = "authenticated"
 
+    supabase_url: str | None = None
+    supabase_service_role_key: str | None = None
+    evidence_bucket: str = "license-evidence"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

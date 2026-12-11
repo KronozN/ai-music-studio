@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from typing import Literal
 from uuid import UUID
@@ -118,11 +119,26 @@ class LicenceRead(BaseModel):
     updated_at: UtcDatetime
 
 
+_BLOCKED_URL_SCHEMES = ("javascript:", "data:", "vbscript:", "file:")
+
+
 class EvidenceCreate(BaseModel):
     applies_to: EvidenceCoverage
     kind: EvidenceKind
     description: str = Field(min_length=1, max_length=500)
     reference: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("reference")
+    @classmethod
+    def reference_is_safe(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("reference must not be blank")
+        # Browsers ignore whitespace and control characters inside a URL scheme.
+        squashed = re.sub(r"[\x00-\x20]", "", value).lower()
+        if squashed.startswith(_BLOCKED_URL_SCHEMES):
+            raise ValueError("links must use http or https")
+        return value
 
 
 class EvidenceRead(BaseModel):
@@ -132,9 +148,13 @@ class EvidenceRead(BaseModel):
     applies_to: EvidenceCoverage
     kind: EvidenceKind
     description: str
-    reference: str
+    reference: str | None
     added_by: str
     created_at: UtcDatetime
+    file_name: str | None = None
+    content_type: str | None = None
+    size_bytes: int | None = None
+    sha256: str | None = None
 
 
 class EventRead(BaseModel):
