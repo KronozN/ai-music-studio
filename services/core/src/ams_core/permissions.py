@@ -5,9 +5,7 @@ from ams_core.enums import WorkspaceRole
 
 class Permission(StrEnum):
     READ = "READ"
-    EDIT_CONTENT = (
-        "EDIT_CONTENT"  # playlists, tracks, rights details, evidence, submit for review
-    )
+    EDIT_CONTENT = "EDIT_CONTENT"  # playlists, tracks, rights details, evidence, submit for review
     REVIEW_RIGHTS = "REVIEW_RIGHTS"  # approve or reject a rights submission
     REQUEST_RENDER = "REQUEST_RENDER"
     PUBLISH = "PUBLISH"  # defined now, used from Phase 8
