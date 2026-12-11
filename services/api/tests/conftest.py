@@ -12,7 +12,6 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
 from app import models  # noqa: F401  (registers tables on Base.metadata)
-from app.api.deps import get_evidence_storage
 from app.core.security import TokenVerifier, get_token_verifier
 from app.db import Base, get_db
 from app.main import app

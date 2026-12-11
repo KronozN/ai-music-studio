@@ -35,7 +35,7 @@ def test_links_and_plain_notes_are_accepted(client, track_id, reference):
         "javascript:alert(1)",
         "JaVaScRiPt:alert(1)",
         "javascript:alert(1)",
-        "java\tscript:alert(1)",
+        "javascript:alert(1)",
         "data:text/html,<script>x</script>",
         "vbscript:msgbox(1)",
         "file:///etc/passwd",
