@@ -1,12 +1,16 @@
+import logging
 from typing import Annotated
+from urllib.parse import quote
 from uuid import UUID
 
-from ams_core.enums import RightsStatus, SourceType
-from ams_core.licences import LicenceScope
-from fastapi import APIRouter, Depends, HTTPException, status
+from ams_core.enums import EvidenceKind, RightsStatus, SourceType
+from ams_core.evidence_files import MAX_BYTES, EvidenceFileError, belongs_to, check_upload
+from ams_core.licences import EvidenceCoverage, LicenceScope
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import CanEdit, CanRead, CanReview, RequestContext
+from app.api.deps import CanEdit, CanRead, CanReview, RequestContext, get_evidence_storage
 from app.db import get_db
 from app.models import Track
 from app.repositories import tracks as repo
@@ -19,7 +23,10 @@ from app.schemas import (
     TrackDetail,
     TrackRead,
 )
+from app.schemas.tracks import validate_reference
 from app.services import rights as svc
+from app.services.errors import Unavailable
+from app.services.storage import EvidenceStorage, StorageError
 
 router = APIRouter(prefix="/tracks", tags=["tracks & rights"])
 DbSession = Annotated[Session, Depends(get_db)]
@@ -73,6 +80,83 @@ def update_licence(
 def add_evidence(track_id: UUID, payload: EvidenceCreate, db: DbSession, ctx: CanEdit):
     track = _get_or_404(db, ctx, track_id)
     return _detail(svc.add_evidence(db, track, payload, ctx.user))
+
+
+logger = logging.getLogger(__name__)
+Storage = Annotated[EvidenceStorage, Depends(get_evidence_storage)]
+
+
+@router.post(
+    "/{track_id}/evidence/files",
+    response_model=TrackDetail,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_evidence_file(
+    track_id: UUID,
+    db: DbSession,
+    ctx: CanEdit,
+    storage: Storage,
+    applies_to: Annotated[EvidenceCoverage, Form()],
+    kind: Annotated[EvidenceKind, Form()],
+    description: Annotated[str, Form(min_length=1, max_length=500)],
+    file: Annotated[UploadFile, File()],
+    reference: Annotated[str | None, Form(max_length=2000)] = None,
+):
+    track = _get_or_404(db, ctx, track_id)
+    link = None
+    if reference and reference.strip():
+        try:
+            link = validate_reference(reference)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    content = file.file.read(MAX_BYTES + 1)  # never read more than the limit allows
+    try:
+        checked = check_upload(file.filename or "", content)
+    except EvidenceFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _detail(
+        svc.add_evidence_file(
+            db,
+            track,
+            storage,
+            applies_to=applies_to,
+            kind=kind,
+            description=description,
+            reference=link,
+            checked=checked,
+            content=content,
+            actor=ctx.user,
+        )
+    )
+
+
+def _attachment(file_name: str) -> str:
+    return f"attachment; filename*=UTF-8''{quote(file_name, safe='')}"
+
+
+@router.get("/{track_id}/evidence/{evidence_id}/file")
+def download_evidence_file(
+    track_id: UUID, evidence_id: int, db: DbSession, ctx: CanRead, storage: Storage
+):
+    track = _get_or_404(db, ctx, track_id)
+    item = next((e for e in track.evidence if e.id == evidence_id and e.storage_path), None)
+    # Defence in depth: only ever serve a file stored under this workspace and track.
+    if item is None or not belongs_to(item.storage_path, track.workspace_id, track.id):
+        raise HTTPException(status_code=404, detail="File not found")
+    try:
+        content = storage.get(item.storage_path)
+    except StorageError as exc:
+        logger.error("Evidence download failed for track %s: %s", track.id, exc)
+        raise Unavailable("The file could not be retrieved. Try again.") from exc
+    return Response(
+        content=content,
+        media_type=item.content_type,
+        headers={
+            "Content-Disposition": _attachment(item.file_name or "evidence"),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.post("/{track_id}/rights/submit", response_model=TrackDetail)

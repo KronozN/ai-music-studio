@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.security import get_token_verifier
-from app.services.errors import Conflict, PermissionDenied
+from app.services.errors import Conflict, PermissionDenied, Unavailable
 
 
 @asynccontextmanager
@@ -44,3 +44,8 @@ async def permission_denied_handler(_: Request, exc: PermissionDenied) -> JSONRe
 
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)
+
+
+@app.exception_handler(Unavailable)
+async def unavailable_handler(_: Request, exc: Unavailable) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": exc.message})
