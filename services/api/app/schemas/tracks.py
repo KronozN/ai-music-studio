@@ -121,17 +121,25 @@ class LicenceRead(BaseModel):
 
 _BLOCKED_URL_SCHEMES = ("javascript:", "data:", "vbscript:", "file:")
 
+_DANGEROUS_SCHEMES = {"javascript", "data", "vbscript", "file"}
+_SCHEME = re.compile(r"^([a-z][a-z0-9+.\-]*):")
+
 
 def validate_reference(value: str) -> str:
-    """A link or note. Script and file URLs are refused; the UI links only http(s)."""
-    value = value.strip()
-    if not value:
-        raise ValueError("reference must not be blank")
-    # Browsers ignore whitespace and control characters inside a URL scheme.
-    squashed = re.sub(r"[\x00-\x20]", "", value).lower()
-    if squashed.startswith(_BLOCKED_URL_SCHEMES):
-        raise ValueError("links must use http or https")
-    return value
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError("Reference cannot be blank.")
+    # Squash whitespace and control characters so "java\nscript:" is seen as javascript:.
+    squashed = re.sub(r"[\x00-\x20]", "", cleaned).lower()
+    match = _SCHEME.match(squashed)
+    if match:
+        scheme = match.group(1)
+        head = cleaned.split(":", 1)[0]
+        # Free text such as "Contract ref: 123" has whitespace before the colon.
+        looks_like_link = scheme in _DANGEROUS_SCHEMES or not re.search(r"\s", head)
+        if looks_like_link and scheme not in {"http", "https"}:
+            raise ValueError("Links must start with http:// or https://.")
+    return cleaned
 
 
 class EvidenceCreate(BaseModel):

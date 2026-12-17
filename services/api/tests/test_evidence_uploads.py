@@ -6,6 +6,7 @@ from ams_core.evidence_files import MAX_BYTES
 from app.api.deps import get_evidence_storage
 from app.core.config import settings
 from app.main import app
+from app.services.storage import StorageError
 
 READ_ONLY_ROLE = "VIEWER"  # can read, cannot edit: adjust to your role names
 PDF = b"%PDF-1.7\n" + b"x" * 64
@@ -91,6 +92,23 @@ def test_a_read_only_member_cannot_upload(add_member, track_id, storage):
 def test_another_workspace_cannot_upload_to_the_track(make_client, track_id, storage):
     assert _upload(make_client(), track_id).status_code == 404
     assert storage.objects == {}
+
+
+def test_a_put_that_fails_midway_leaves_no_object(client, track_id, storage):
+    """The store may keep the object even though the call reported failure
+    (for example a timeout after it was written). The upload must remove it."""
+    real_put = storage.put
+
+    def put_then_fail(*args, **kwargs):
+        real_put(*args, **kwargs)
+        raise StorageError("timed out after the object was written")
+
+    storage.put = put_then_fail
+
+    response = _upload(client, track_id)
+
+    assert response.status_code == 503
+    assert not storage.objects
 
 
 def test_a_storage_failure_stores_nothing_and_reports_503(client, track_id, storage):

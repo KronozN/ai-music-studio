@@ -189,6 +189,7 @@ class MemoryStorage:
 def storage():
     return MemoryStorage()
 
+
 @pytest.fixture(autouse=True)
 def _test_storage(storage):
     """Route every request to the in-memory store; never touch real Supabase."""

@@ -173,8 +173,8 @@ def add_evidence(db: Session, track: Track, data: EvidenceCreate, actor: AuthUse
 def _discard(storage: EvidenceStorage, path: str) -> None:
     try:
         storage.delete(path)
-    except StorageError:
-        logger.warning("Orphaned evidence file left in storage: %s", path)
+    except Exception:
+        logger.warning("Could not remove orphaned evidence object %s", path, exc_info=True)
 
 
 def add_evidence_file(
@@ -194,7 +194,10 @@ def add_evidence_file(
     try:
         storage.put(path, content, checked.content_type)
     except StorageError as exc:
-        logger.error("Evidence upload failed for track %s: %s", track.id, exc)
+        # The object may exist even though the call failed (for example a
+        # timeout after the store wrote it). The path is a fresh UUID, so
+        # removing it is safe.
+        _discard(storage, path)
         raise Unavailable("The file could not be stored. Try again.") from exc
 
     try:

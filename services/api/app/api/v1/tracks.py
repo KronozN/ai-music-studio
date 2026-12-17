@@ -134,7 +134,18 @@ def _attachment(file_name: str) -> str:
     return f"attachment; filename*=UTF-8''{quote(file_name, safe='')}"
 
 
-@router.get("/{track_id}/evidence/{evidence_id}/file")
+@router.get(
+    "/{track_id}/evidence/{evidence_id}/file",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The stored evidence file.",
+            "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+            },
+        }
+    },
+)
 def download_evidence_file(
     track_id: UUID, evidence_id: int, db: DbSession, ctx: CanRead, storage: Storage
 ):
