@@ -1,0 +1,36 @@
+cases:
+  - name: pr-7
+    base: e10ffa7c8b5a7b4c61e215a5f878d8f322078ccc
+    head: 8dda5c7721fa4624d0fcf1ffed103fe64541c89b
+    expected_findings:
+      - file: services/api/app/api/deps.py
+        line: 20
+        severity: important
+        summary: "Routes now require a verified Supabase token, but the audit actor for rights changes, evidence and render requests still comes from the client-supplied X-Actor header, so any signed-in user can record actions under another person's name and the audit trail cannot be trusted."
+        failure_scenario: "User A signs in with a valid token and sends X-Actor: reviewer-b on POST /tracks/{id}/rights/decision; the RightsEvent records reviewer-b as the approver."
+    source: "fixed in b1c3d43, b27ec05"
+  - name: sha-f30fe49
+    base: 28489a5fedc9d098a5d2a4f4dbbebf1874585c5f
+    head: f30fe491c96388800a7c021d1597b368cd2b4e63
+    expected_findings:
+      - file: apps/web/src/app/(app)/playlists/page.tsx
+        line: 9
+        severity: important
+        summary: "The page reads playlists through the browser-wide QueryClient singleton from getQueryClient(), which survives sign-out because signOut redirects client-side, and its query keys do not include the user, so the next person to sign in on the same tab is shown the previous user's playlists."
+        failure_scenario: "Alice signs out and Bob signs in on the same tab within five minutes; on /playlists Bob sees Alice's \"Morning Focus\" playlist until the refetch replaces it, or for good if his request fails."
+    source: "fixed in c73834d, 702c769"
+  - name: pr-9
+    base: 0f090c718ff3eb125421ebb2fcfe99fa6ff99ef8
+    head: a0f23307944d33482c32723a51bd8eb38ec0ab08
+    expected_findings:
+      - file: services/api/app/schemas/rendering.py
+        line: 42
+        severity: important
+        summary: "ManifestItem.self_approved defaults to False for render requests stored before self-approval was recorded, so the API reports those approvals as independent when it does not know; legacy items should read as not recorded (null)."
+        failure_scenario: "A render request saved before separation of duties has a manifest item without self_approved; GET returns self_approved: false and a reviewer takes it as four-eyes approved, though one person submitted and approved it."
+    source: "fixed in c73834d, 499fb4b"
+  - name: pr-8
+    base: c4f823b3b3598a504aadc8a258b63d9f9583df71
+    head: 0f090c718ff3eb125421ebb2fcfe99fa6ff99ef8
+    expected_findings: []
+    source: "healthy, picked by hand"
