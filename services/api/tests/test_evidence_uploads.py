@@ -7,6 +7,7 @@ from app.api.deps import get_evidence_storage
 from app.core.config import settings
 from app.main import app
 from app.services.storage import StorageError
+from sqlalchemy.orm import Session
 
 READ_ONLY_ROLE = "VIEWER"  # can read, cannot edit: adjust to your role names
 PDF = b"%PDF-1.7\n" + b"x" * 64
@@ -108,6 +109,29 @@ def test_a_put_that_fails_midway_leaves_no_object(client, track_id, storage):
     response = _upload(client, track_id)
 
     assert response.status_code == 503
+    assert not storage.objects
+
+
+def test_cleanup_still_runs_when_the_rollback_itself_fails(client, track_id, storage, monkeypatch):
+    """If the save fails and db.rollback() then raises too, the stored file must
+    still be removed, and the caller must see the save error, not the rollback's."""
+
+    def failing_log(*args, **kwargs):
+        raise ValueError("db boom")
+
+    def failing_rollback(self):
+        raise RuntimeError("rollback failed")
+
+    monkeypatch.setattr("app.services.rights._log", failing_log)
+    monkeypatch.setattr(Session, "rollback", failing_rollback)
+
+    try:
+        response = _upload(client, track_id)
+    except Exception as exc:  # the test client re-raises server errors
+        assert "rollback failed" not in str(exc)
+    else:
+        assert response.status_code == 500
+
     assert not storage.objects
 
 
