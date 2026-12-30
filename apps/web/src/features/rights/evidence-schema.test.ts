@@ -6,7 +6,9 @@ const base = {
   applies_to: "COMPOSITION",
   kind: "OTHER",
   description: "Terms page capture",
+  mode: "link",
   reference: "https://example.com/terms",
+  file: null,
 } as const;
 
 describe("evidenceFormSchema", () => {

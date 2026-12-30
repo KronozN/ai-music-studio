@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { EvidenceCreate } from "@/lib/api";
+import type { EvidenceCreate, EvidenceFileUpload  } from "@/lib/api";
 
 export const EVIDENCE_COVERAGE = ["BOTH", "COMPOSITION", "RECORDING"] as const;
 export const EVIDENCE_KINDS = [
