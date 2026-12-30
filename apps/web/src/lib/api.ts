@@ -43,6 +43,13 @@ export type Readiness = Schemas["RenderReadiness"];
 export type RenderRequest = Schemas["RenderRequestRead"];
 export type Me = Schemas["MeResponse"];
 
+export interface EvidenceFileUpload {
+  applies_to: EvidenceCoverage;
+  kind: EvidenceKind;
+  description: string;
+  reference: string | null;
+  file: File;
+}
 
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await createClient().auth.getSession();
@@ -51,6 +58,8 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 const REQUEST_TIMEOUT_MS = 15_000;
+
+const UPLOAD_TIMEOUT_MS = 60_000;
 
 const unreachableError = () =>
   new ApiError(`Cannot reach the API at ${API_URL}. Check that it is running.`, 0);
@@ -64,7 +73,16 @@ function parseRetryAfter(value: string | null): number | undefined {
   return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+type RequestOptions = {
+  timeoutMs?: number; // defaults to REQUEST_TIMEOUT_MS
+  as?: "json" | "blob"; // how to read a successful body
+};
+
+export async function request<T>(
+  path: string,
+  init?: RequestInit,
+  options: RequestOptions = {},
+): Promise<T> {
   // Read the session first. A failure here is a sign-in problem, not an outage.
   let auth: Record<string, string>;
   try {
@@ -78,7 +96,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, REQUEST_TIMEOUT_MS);
+  }, options.timeoutMs ?? REQUEST_TIMEOUT_MS);
 
   // Keep a caller's own cancellation working: their abort cancels ours.
   const callerSignal = init?.signal ?? undefined;
@@ -91,7 +109,12 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     try {
       res = await fetch(`${API_URL}${path}`, {
         ...init,
-        headers: { "Content-Type": "application/json", ...auth, ...init?.headers },
+        headers: {
+          // A FormData body needs the browser to set the multipart boundary itself.
+          ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+          ...auth,
+          ...init?.headers,
+        },
         cache: "no-store",
         signal: controller.signal,
       });
@@ -118,7 +141,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
 
     try {
-      return (await res.json()) as T;
+      return options.as === "blob" ? (await res.blob()) as T : (await res.json()) as T;
     } catch (error) {
       if (timedOut) throw timeoutError(); // the timer also covers reading the body
       throw error;
@@ -151,6 +174,24 @@ export const api = {
     request<TrackDetail>(`/tracks/${id}/licences/${scope}`, json("PUT", payload)),
   addEvidence: (id: string, payload: EvidenceCreate) =>
     request<TrackDetail>(`/tracks/${id}/evidence`, json("POST", payload)),
+    addEvidenceFile: (id: string, input: EvidenceFileUpload) => {
+    const form = new FormData();
+    form.set("applies_to", input.applies_to);
+    form.set("kind", input.kind);
+    form.set("description", input.description);
+    if (input.reference) form.set("reference", input.reference);
+    form.set("file", input.file, input.file.name);
+    return request<TrackDetail>(
+      `/tracks/${id}/evidence/files`,
+      { method: "POST", body: form },
+      { timeoutMs: UPLOAD_TIMEOUT_MS },
+    );
+  },
+  downloadEvidenceFile: (id: string, evidenceId: Evidence["id"]) =>
+    request<Blob>(`/tracks/${id}/evidence/${evidenceId}/file`, undefined, {
+      as: "blob",
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+    }),
   submitRights: (id: string) =>
     request<TrackDetail>(`/tracks/${id}/rights/submit`, json("POST")),
   decideRights: (id: string, decision: "APPROVED" | "REJECTED", comments: string | null) =>
