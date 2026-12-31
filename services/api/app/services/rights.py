@@ -120,6 +120,13 @@ def create_track(db: Session, workspace_id: UUID, data: TrackCreate, actor: Auth
     return track
 
 
+def set_length(db: Session, track: Track, seconds: int) -> Track:
+    track.duration_seconds = seconds
+    db.commit()
+    db.refresh(track)
+    return track
+
+
 def update_licence(
     db: Session, track: Track, scope: LicenceScope, data: LicenceUpdate, actor: AuthUser
 ) -> Track:

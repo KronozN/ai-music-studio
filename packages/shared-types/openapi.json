@@ -1753,6 +1753,22 @@
         "title": "TrackRead",
         "type": "object"
       },
+      "TrackUpdate": {
+        "description": "The length is not part of the rights record, so changing it never affects an approval.",
+        "properties": {
+          "duration_seconds": {
+            "maximum": 86400.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "duration_seconds"
+        ],
+        "title": "TrackUpdate",
+        "type": "object"
+      },
       "UserInfo": {
         "properties": {
           "email": {
@@ -3210,6 +3226,78 @@
           }
         ],
         "summary": "Get Track",
+        "tags": [
+          "tracks & rights"
+        ]
+      },
+      "patch": {
+        "operationId": "update_track_api_v1_tracks__track_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Track",
         "tags": [
           "tracks & rights"
         ]

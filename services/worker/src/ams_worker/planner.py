@@ -3,6 +3,7 @@
 from ams_core.enums import RightsStatus
 from ams_core.planning import Brief, PlanTrack, plan_output, plan_problem
 from ams_db.models import JobStage, Playlist, PlaylistTrack, Track
+from ams_db.planning import NEEDS_LENGTHS, titles_without_length
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -46,6 +47,8 @@ def _playlist(db: Session, ctx: StepContext, *, lock: bool = False) -> Playlist:
 
 def propose(ctx: StepContext, provider: PlannerProvider) -> dict:
     with ctx.sessions() as db:
+        if titles_without_length(db, ctx.workspace_id, ctx.playlist_id):
+            raise PermanentStepError(NEEDS_LENGTHS)
         playlist = _playlist(db, ctx)
         brief = Brief(
             name=playlist.name,
@@ -61,13 +64,16 @@ def propose(ctx: StepContext, provider: PlannerProvider) -> dict:
                 .where(
                     Track.workspace_id == ctx.workspace_id,
                     Track.rights_status != RightsStatus.REJECTED.value,
+                    Track.duration_seconds.is_not(None),  # a plan has to add up
                 )
                 .order_by(Track.created_at, Track.id)
             )
         ]
         current = [_plan_track(t) for t in _current(db, ctx)]
     if not library:
-        raise PermanentStepError("Your library has no tracks to plan with. Add some tracks first.")
+        raise PermanentStepError(
+            "Your library has no tracks to plan with. Add tracks with a length first."
+        )
 
     # No transaction stays open during the provider's call: it can take minutes.
     highest = provider.highest_cost_aud(brief, library)

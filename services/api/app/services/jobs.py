@@ -7,6 +7,7 @@ from uuid import UUID
 from ams_core.jobs import (
     PIPELINES,
     InvalidTransition,
+    JobKind,
     JobStatus,
     StageStatus,
     is_runnable_kind,
@@ -15,6 +16,7 @@ from ams_core.jobs import (
 from ams_db.jobs import completed_steps, lock_job, move
 from ams_db.models import JobStage, Playlist, ProductionJob
 from ams_db.models.common import utc_now
+from ams_db.planning import NEEDS_LENGTHS, titles_without_length
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -92,6 +94,11 @@ def create(
     existing = repo.get_by_key(db, workspace_id, idempotency_key)
     if existing is not None:
         return _same_request(existing, playlist_id, data)
+
+    if data.kind == JobKind.PLAYLIST_PLAN and (
+        missing := titles_without_length(db, workspace_id, playlist_id)
+    ):
+        raise Conflict(NEEDS_LENGTHS, blockers=[f"'{t}' has no length." for t in missing])
 
     job = ProductionJob(
         workspace_id=workspace_id,

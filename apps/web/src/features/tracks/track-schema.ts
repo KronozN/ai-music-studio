@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { api, SourceType } from "@/lib/api";
+import { LENGTH_HINT, parseLength } from "./length";
 
 export const SOURCE_TYPES = ["AI_GENERATED", "PUBLIC_DOMAIN", "LICENSED"] as const satisfies readonly SourceType[];
 
@@ -24,7 +25,7 @@ export const trackFormSchema = z.object({
   duration_seconds: z
     .string()
     .trim()
-    .refine((value) => value === "" || /^[1-9]\d*$/.test(value), "Whole seconds, at least 1"),
+    .refine((value) => value === "" || parseLength(value) !== null, LENGTH_HINT),
 });
 
 export type TrackFormValues = z.infer<typeof trackFormSchema>;
@@ -44,6 +45,6 @@ export function toTrackPayload(values: TrackFormValues): TrackPayload {
     source_type: values.source_type,
     artist_or_provider: values.artist_or_provider || null,
     source_url: values.source_url || null,
-    duration_seconds: values.duration_seconds ? Number(values.duration_seconds) : null,
+    duration_seconds: parseLength(values.duration_seconds),
   };
 }

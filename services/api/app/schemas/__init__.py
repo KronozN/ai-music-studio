@@ -29,6 +29,7 @@ from app.schemas.tracks import (
     TrackCreate,
     TrackDetail,
     TrackRead,
+    TrackUpdate,
 )
 
 __all__ = [
@@ -58,6 +59,7 @@ __all__ = [
     "TrackCreate",
     "TrackDetail",
     "TrackRead",
+    "TrackUpdate",
     "UserInfo",
     "UtcDatetime",
     "WorkspaceInfo",

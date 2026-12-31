@@ -32,7 +32,7 @@ class Stub:
 
 @pytest.fixture
 def world(sessions):
-    """A playlist of 30 minutes holding Zed, in a library of four tracks."""
+    """A playlist of 30 minutes holding Zed, in a small library."""
 
     class World:
         user = uuid.uuid4()
@@ -99,7 +99,8 @@ def world(sessions):
             track("Alpha", "PENDING", 300),
             track("Beta", "APPROVED", 1700),
             track("Gamma", "REJECTED", 400),
-            track("Zed", "APPROVED", None),
+            track("Zed", "APPROVED", 200),
+            track("Unmeasured", "APPROVED", None),
             track("Foreign", "APPROVED", 400, other),
         ]
         db.add_all([playlist, *tracks])
@@ -129,10 +130,10 @@ def test_a_plan_changes_nothing_until_it_is_approved(world, run, load, approve):
     job = load(job_id)
     assert job.status == "PENDING_REVIEW"
     plan = job.stages[0].output
-    # Approved tracks come first. Rejected and other workspaces' tracks are never offered.
+    # Approved tracks come first. Rejected, unmeasured and other workspaces' tracks are left out.
     assert [t["title"] for t in plan["tracks"]] == ["Beta", "Zed"]
     assert [t["is_new"] for t in plan["tracks"]] == [True, False]
-    assert (plan["provider"], plan["known_seconds"], plan["target_seconds"]) == ("fake", 1700, 1800)
+    assert (plan["provider"], plan["known_seconds"], plan["target_seconds"]) == ("fake", 1900, 1800)
     assert _cost(job) == [0]
     assert world.tracks() == [(9, "Zed")]
 
@@ -191,7 +192,7 @@ def test_a_plan_that_no_longer_fits_is_not_applied(world, run, load, approve, ch
     assert world.tracks() == before
 
 
-@pytest.mark.parametrize("bad", ["Gamma", "Foreign", None, "twice"])
+@pytest.mark.parametrize("bad", ["Gamma", "Foreign", "Unmeasured", None, "twice"])
 def test_a_bad_answer_never_reaches_review(world, run, load, bad):
     ids = world.ids
     answers = {None: [], "twice": [ids["Zed"], ids["Zed"]]}
@@ -260,3 +261,13 @@ def test_cancelling_during_apply_leaves_the_playlist_alone(
     Runner(sessions, handlers, lease_seconds=30, max_retries=0).run(job_id)
     assert load(job_id).status == "CANCELLED"
     assert world.tracks() == [(9, "Zed")]
+
+
+def test_an_unmeasured_track_in_the_playlist_stops_the_plan(world, run, load):
+    """The API refuses this too, but a track can be added after the job was saved."""
+    world.add("Unmeasured")
+    job_id = world.job()
+    run(job_id, max_retries=3)
+    job = load(job_id)
+    assert (job.status, len(job.stages)) == ("FAILED", 1)
+    assert "Add a length" in job.error

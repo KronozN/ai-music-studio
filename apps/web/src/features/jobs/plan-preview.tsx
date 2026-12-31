@@ -1,9 +1,6 @@
 import { StatusBadge } from "@/components/status-badge";
+import { formatLength } from "@/features/tracks/length";
 import type { PlaylistPlan } from "@/lib/api";
-
-function length(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 /** `waiting` is true while the plan can still be approved. */
 export function PlanPreview({ plan, waiting }: { plan: PlaylistPlan; waiting: boolean }) {
@@ -24,7 +21,7 @@ export function PlanPreview({ plan, waiting }: { plan: PlaylistPlan; waiting: bo
                 {track.artist && ` · ${track.artist}`}
               </span>
               <span className="text-xs text-neutral-400">
-                {track.duration_seconds === null ? "Length unknown" : length(track.duration_seconds)}
+                {track.duration_seconds === null ? "Length unknown" : formatLength(track.duration_seconds)}
               </span>
               {track.is_new && <span className="text-xs text-emerald-300">New</span>}
               {track.rights_status !== "APPROVED" && <StatusBadge status={track.rights_status} />}
@@ -33,7 +30,7 @@ export function PlanPreview({ plan, waiting }: { plan: PlaylistPlan; waiting: bo
         ))}
       </ol>
       <p className="mt-2 text-xs text-neutral-400">
-        Total {length(plan.known_seconds)} of {length(plan.target_seconds)} target
+        Total {formatLength(plan.known_seconds)} of {formatLength(plan.target_seconds)} target
         {unknown > 0 && `, not counting ${unknown} with no length recorded`}
       </p>
       {plan.removed.length > 0 && (

@@ -221,6 +221,19 @@ function useTrackMutation<TVariables>(
   });
 }
 
+/** Lengths also show in playlists and decide what can be planned, so refresh those too. */
+export function useSetTrackLength(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation<TrackDetail, ApiError, number>({
+    mutationFn: (seconds) => api.setTrackLength(id, seconds),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tracks }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.playlists }),
+      ]),
+  });
+}
+
 /** True while any rights action on this track is running, from any form on the page. */
 export function useTrackBusy(id: string) {
   return useIsMutating({ mutationKey: queryKeys.trackMutation(id) }) > 0;

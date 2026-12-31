@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { StatusBadge } from "@/components/status-badge";
 import { TrackForm } from "@/features/tracks/track-form";
+import { TrackLength } from "@/features/tracks/track-length";
 import { useMe, useTracks } from "@/lib/query/hooks";
 
 export default function MusicLibraryPage() {
@@ -46,6 +47,7 @@ export default function MusicLibraryPage() {
               </p>
             </div>
             <div className="flex items-center gap-3">
+              <TrackLength track={track} canEdit={canEdit} />
               <StatusBadge status={track.effective_rights_status} />
               <Link
                 href={`/rights-management/${track.id}`}

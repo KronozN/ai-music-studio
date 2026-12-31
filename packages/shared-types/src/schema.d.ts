@@ -278,7 +278,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Track */
+        patch: operations["update_track_api_v1_tracks__track_id__patch"];
         trace?: never;
     };
     "/api/v1/tracks/{track_id}/evidence": {
@@ -987,6 +988,14 @@ export interface components {
             source_url: string | null;
             /** Title */
             title: string;
+        };
+        /**
+         * TrackUpdate
+         * @description The length is not part of the rights record, so changing it never affects an approval.
+         */
+        TrackUpdate: {
+            /** Duration Seconds */
+            duration_seconds: number;
         };
         /** UserInfo */
         UserInfo: {
@@ -1705,6 +1714,43 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_track_api_v1_tracks__track_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

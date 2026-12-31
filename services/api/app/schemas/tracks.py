@@ -33,6 +33,12 @@ class TrackCreate(BaseModel):
         return value
 
 
+class TrackUpdate(BaseModel):
+    """The length is not part of the rights record, so changing it never affects an approval."""
+
+    duration_seconds: int = Field(ge=1, le=86_400)
+
+
 class TrackRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

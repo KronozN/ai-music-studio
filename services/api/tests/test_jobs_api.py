@@ -225,3 +225,17 @@ def test_a_viewer_can_look_but_not_act(add_member, playlist_id, job_id, method, 
     assert viewer.get(f"{API}/jobs/{job_id}").status_code == 200
     assert viewer.request(method, f"{API}/jobs/{job_id}{path}", json=body).status_code == 403
     assert _create(viewer, playlist_id, key="key-viewer").status_code == 403
+
+
+def test_a_playlist_with_an_unmeasured_track_cannot_be_planned(client, playlist_id):
+    track = client.post(
+        f"{API}/tracks", json={"title": "Dawn", "source_type": "AI_GENERATED"}
+    ).json()
+    client.post(f"{API}/playlists/{playlist_id}/tracks", json={"track_id": track["id"]})
+    refused = _create(client, playlist_id, kind="PLAYLIST_PLAN")
+    assert refused.status_code == 409
+    assert refused.json()["blockers"] == ["'Dawn' has no length."]
+    assert _create(client, playlist_id, key="key-check").status_code == 202  # needs no lengths
+
+    client.patch(f"{API}/tracks/{track['id']}", json={"duration_seconds": 200})
+    assert _create(client, playlist_id, kind="PLAYLIST_PLAN").status_code == 202

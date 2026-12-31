@@ -108,12 +108,11 @@ export function TrackForm() {
       </Field>
       <Field
         id="track-duration"
-        label="Duration in seconds (optional)"
+        label="Length, such as 3:45 (needed for planning)"
         error={errors.duration_seconds?.message}
       >
         <Input
           id="track-duration"
-          inputMode="numeric"
           aria-invalid={Boolean(errors.duration_seconds)}
           {...register("duration_seconds")}
         />

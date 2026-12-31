@@ -177,6 +177,8 @@ export const api = {
 
   listTracks: () => request<TrackSummary[]>("/tracks"),
   getTrack: (id: string) => request<TrackDetail>(`/tracks/${id}`),
+  setTrackLength: (id: string, seconds: number) =>
+    request<TrackDetail>(`/tracks/${id}`, json("PATCH", { duration_seconds: seconds })),
   createTrack: (payload: TrackCreate) =>
     request<TrackSummary>("/tracks", json("POST", payload)),
   updateLicence: (id: string, scope: LicenceScope, payload: LicenceUpdate) =>

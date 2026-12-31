@@ -18,6 +18,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
       decideJob: vi.fn(),
       cancelJob: vi.fn(),
       retryJob: vi.fn(),
+      listTracks: vi.fn(),
+      listPlaylistTracks: vi.fn(),
+      setTrackLength: vi.fn(),
     },
   };
 });
@@ -70,6 +73,8 @@ async function renderPanel(jobs: Job[], permissions = ["READ", "EDIT_CONTENT"]) 
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.listTracks).mockResolvedValue([]);
+  vi.mocked(api.listPlaylistTracks).mockResolvedValue([]);
 });
 
 describe("JobsPanel", () => {
@@ -116,6 +121,35 @@ describe("JobsPanel", () => {
       { kind: "PLAYLIST_PLAN", cost_cap_aud: "0.50" },
       expect.any(String),
     );
+  });
+
+  it("asks for missing lengths, and waits for those in this playlist", async () => {
+    const track = (id: string, seconds: number | null, rights_status = "PENDING") => ({
+      id, title: id, duration_seconds: seconds, rights_status,
+    });
+    vi.mocked(api.listTracks).mockResolvedValue([
+      track("Library", null), track("Mine", null), track("Known", 60), track("No", null, "REJECTED"),
+    ] as never);
+    vi.mocked(api.listPlaylistTracks).mockResolvedValue([
+      { position: 1, track: track("Mine", null) },
+    ] as never);
+    vi.mocked(api.setTrackLength).mockResolvedValue({} as never);
+    const user = await renderPanel([]);
+
+    const list = await screen.findByRole("list", { name: "Tracks without a length" });
+    await waitFor(() =>
+      expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("Mine · in this playlist"),
+    );
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Plan playlist" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Run test job" })).toBeEnabled();
+
+    vi.mocked(api.listTracks).mockResolvedValue([track("Library", null), track("Mine", 200)] as never);
+    await user.type(screen.getByLabelText("Length of Mine"), "3:20");
+    await user.click(screen.getAllByRole("button", { name: "Save length" })[0]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Plan playlist" })).toBeEnabled());
+    expect(api.setTrackLength).toHaveBeenCalledWith("Mine", 200);
+    expect(screen.getByText(/left out of plans until/)).toBeInTheDocument();
   });
 
   it("shows a plan in full before it can be approved", async () => {
