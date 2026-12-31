@@ -12,7 +12,7 @@ from uuid import UUID
 from ams_core.jobs import RUNNABLE, JobStatus, StageStatus, is_runnable_kind, next_step
 from ams_db.jobs import completed_steps, lock_job, move
 from ams_db.models import JobStage, ProductionJob
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from ams_worker.context import StepContext
@@ -74,7 +74,14 @@ class Runner:
             return list(
                 db.scalars(
                     select(ProductionJob.id)
-                    .where(ProductionJob.status.in_([s.value for s in RUNNABLE]), ~running)
+                    .where(
+                        ProductionJob.status.in_([s.value for s in RUNNABLE]),
+                        or_(
+                            ProductionJob.run_after.is_(None),
+                            ProductionJob.run_after <= func.now(),
+                        ),
+                        ~running,
+                    )
                     .order_by(ProductionJob.created_at)
                     .limit(100)
                 )
@@ -88,6 +95,8 @@ class Runner:
                 return None
             if any(s.status == StageStatus.PROCESSING.value for s in job.stages):
                 return None  # another worker has it
+            if job.run_after and job.run_after > db.scalar(select(func.now())):
+                return None  # an older message; the sweep comes back when the wait is over
             if job.status != JobStatus.PROCESSING.value:
                 move(job, JobStatus.PROCESSING, by_person=False)
 
@@ -143,7 +152,13 @@ class Runner:
         except StepError as exc:  # written for the user, so it can be shown as it is
             logger.warning("Job %s: step %s: %s", claim.context.job_id, claim.step, exc)
             give_up = isinstance(exc, PermanentStepError)
-            self._finish(claim, StageStatus.FAILED, error=str(exc), give_up=give_up)
+            self._finish(
+                claim,
+                StageStatus.FAILED,
+                error=str(exc),
+                give_up=give_up,
+                retry_after=exc.retry_after,
+            )
             return False
         except Exception as exc:
             # The details stay in the log: they could contain a provider's private data.
@@ -161,6 +176,7 @@ class Runner:
         output: dict | None = None,
         error: str | None = None,
         give_up: bool = False,
+        retry_after: float | None = None,
     ) -> bool:
         """Store the result. Returns False if this worker no longer owns the step."""
         with self._sessions.begin() as db:
@@ -174,6 +190,8 @@ class Runner:
             stage.output = output
             stage.error = error
             stage.finished_at = func.now()
+            if retry_after is not None:
+                job.run_after = func.now() + timedelta(seconds=retry_after)
             if give_up and not cancelled:
                 job.error = error
                 move(job, JobStatus.FAILED, by_person=False)

@@ -10,7 +10,8 @@ from sqlalchemy.orm import sessionmaker
 
 from ams_worker.config import settings
 from ams_worker.handlers import make_handlers
-from ams_worker.providers import PROVIDERS
+from ams_worker.huggingface import HuggingFacePlanner
+from ams_worker.providers import FakePlanner, PlannerProvider
 from ams_worker.runner import Runner
 
 # Celery logs two lines per task, and the sweep runs every few seconds. The runner logs the jobs.
@@ -40,13 +41,19 @@ app.conf.update(
 )
 
 
+def planner_provider() -> PlannerProvider:
+    if settings.llm_provider == "huggingface":
+        return HuggingFacePlanner(settings.llm_api_key, settings.llm_host, settings.usd_to_aud)
+    return FakePlanner()
+
+
 @lru_cache
 def runner() -> Runner:
     """Created on first use, so each worker process opens its own connections after the fork."""
     engine = create_engine(settings.database_url, pool_pre_ping=True)
     return Runner(
         sessionmaker(bind=engine, autoflush=False, expire_on_commit=False),
-        make_handlers(PROVIDERS[settings.llm_provider]()),
+        make_handlers(planner_provider()),
         lease_seconds=settings.job_lease_seconds,
         max_retries=settings.job_max_retries,
     )

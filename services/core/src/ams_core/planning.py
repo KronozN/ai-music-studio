@@ -1,5 +1,6 @@
 """Rules for playlist plans. A plan is untrusted until it passes plan_problem()."""
 
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -22,6 +23,11 @@ class Brief:
     genres: tuple[str, ...]
     mood: str | None
     target_seconds: int
+
+
+def clean_text(text: str) -> str:
+    """A model's text without control characters and broken ones, which Postgres can refuse."""
+    return "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in ("Cc", "Cs"))
 
 
 def plan_problem(track_ids: Sequence[str], library: Sequence[PlanTrack]) -> str | None:
@@ -52,7 +58,7 @@ def plan_output(
     chosen = [by_id[i] for i in track_ids]
     return {
         "provider": provider,
-        "summary": summary[:1000],
+        "summary": clean_text(summary)[:1000],
         "target_seconds": brief.target_seconds,
         "known_seconds": sum(t.duration_seconds or 0 for t in chosen),
         "tracks": [

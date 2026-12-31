@@ -27,3 +27,4 @@ One file per decision. Change a decision by adding a new ADR that supersedes the
 | [0021](0021-shared-database-models.md) | Shared ams_db package for the database models | Accepted |
 | [0022](0022-worker-dispatch-and-leases.md) | Worker dispatch from Postgres, with stage leases | Accepted |
 | [0023](0023-playlist-planner.md) | Playlist planner with replaceable providers | Accepted |
+| [0024](0024-qwen-through-hugging-face.md) | Qwen3.8 27B through Hugging Face | Accepted |

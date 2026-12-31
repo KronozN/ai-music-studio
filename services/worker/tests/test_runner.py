@@ -3,7 +3,10 @@ import time
 
 import pytest
 from ams_core.jobs import PIPELINES
+from ams_db.models import ProductionJob
+from sqlalchemy import func
 
+from ams_worker.errors import StepError
 from ams_worker.handlers import make_handlers
 from ams_worker.providers import FakePlanner
 from ams_worker.runner import WORKER_LOST, Runner
@@ -147,3 +150,25 @@ def test_a_kind_without_a_pipeline_fails_instead_of_looping(
     runner.run(job_id)
     assert load(job_id).status == "FAILED"
     assert runner.sweep() == []
+
+
+def test_a_step_that_asks_to_wait_is_not_tried_again_too_soon(make_runner, new_job, load, sessions):
+    calls = []
+
+    def busy_once(_):
+        calls.append(1)
+        if len(calls) == 1:
+            raise StepError("Too busy.", retry_after=60)
+        return {}
+
+    runner, job_id = make_runner(prepare=busy_once), new_job()
+    runner.run(job_id)
+    assert runner.sweep() == []
+    runner.run(job_id)  # an older message
+    assert (len(calls), load(job_id).status) == (1, "PROCESSING")
+
+    with sessions.begin() as db:
+        db.get(ProductionJob, job_id).run_after = func.now()
+    assert runner.sweep() == [job_id]
+    runner.run(job_id)
+    assert (len(calls), load(job_id).status) == (2, "PENDING_REVIEW")

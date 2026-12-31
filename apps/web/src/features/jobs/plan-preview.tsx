@@ -8,9 +8,11 @@ export function PlanPreview({ plan, waiting }: { plan: PlaylistPlan; waiting: bo
   return (
     <div className="mt-3 rounded-lg border border-neutral-700 p-3">
       <h4 className="font-medium">Proposed tracks</h4>
-      {plan.provider === "fake" && (
-        <p className="mt-1 text-xs text-amber-300">Made by the test planner, not by AI.</p>
-      )}
+      <p className="mt-1 text-xs text-amber-300">
+        {plan.provider === "fake"
+          ? "Made by the test planner, not by AI."
+          : `Planned by AI (${plan.provider}). Check it before you approve.`}
+      </p>
       <p className="mt-1 text-neutral-300">{plan.summary}</p>
       <ol aria-label="Proposed tracks" className="mt-2 list-decimal space-y-1 pl-6">
         {plan.tracks.map((track) => (
