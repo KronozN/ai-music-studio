@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/status-badge";
+import { RemovedTracks } from "@/features/tracks/removed-tracks";
 import { TrackForm } from "@/features/tracks/track-form";
 import { TrackLength } from "@/features/tracks/track-length";
 import { useMe, useTracks } from "@/lib/query/hooks";
@@ -11,6 +12,7 @@ export default function MusicLibraryPage() {
   const tracks = useTracks();
   const me = useMe();
   const canEdit = me.data?.permissions.includes("EDIT_CONTENT") ?? false;
+  const canRemove = canEdit || (me.data?.permissions.includes("REVIEW_RIGHTS") ?? false);
 
   return (
     <div className="max-w-4xl">
@@ -61,6 +63,8 @@ export default function MusicLibraryPage() {
           </li>
         ))}
       </ul>
+
+      <RemovedTracks canRemove={canRemove} />
     </div>
   );
 }

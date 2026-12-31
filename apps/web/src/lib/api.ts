@@ -29,6 +29,11 @@ export type EvidenceKind = Schemas["EvidenceKind"];
 export type TrackSummary = Schemas["TrackRead"];
 export type TrackCreate = Schemas["TrackCreate"];
 export type TrackAudio = Schemas["AudioRead"];
+export type AudioTags = Schemas["AudioTags"];
+export type AudioInspection = Schemas["AudioInspection"];
+export type RemovalReason = Schemas["RemovalReason"];
+export type TrackRemoval = Schemas["TrackRemoval"];
+export type RemovedTrack = Schemas["RemovedTrackRead"];
 export type Licence = Schemas["LicenceRead"];
 export type LicenceScope = Schemas["LicenceScope"];
 export type LicenceUpdate = Schemas["LicenceUpdate"];
@@ -182,6 +187,21 @@ export const api = {
   getTrack: (id: string) => request<TrackDetail>(`/tracks/${id}`),
   setTrackLength: (id: string, seconds: number) =>
     request<TrackDetail>(`/tracks/${id}`, json("PATCH", { duration_seconds: seconds })),
+  listRemovedTracks: () => request<RemovedTrack[]>("/tracks/removed"),
+  // Erasing the files can take a while when a track had several.
+  removeTrack: (id: string, payload: TrackRemoval) =>
+    request<RemovedTrack>(`/tracks/${id}/remove`, json("POST", payload), {
+      timeoutMs: TRANSFER_BASE_MS,
+    }),
+  inspectAudio: (file: File) => {
+    const form = new FormData();
+    form.set("file", file, file.name);
+    return request<AudioInspection>(
+      "/tracks/inspect-audio",
+      { method: "POST", body: form },
+      { timeoutMs: transferTimeoutMs(file.size) },
+    );
+  },
   addAudio: (id: string, file: File) => {
     const form = new FormData();
     form.set("file", file, file.name);

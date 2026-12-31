@@ -7,8 +7,9 @@ import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Licence, LicenceScope } from "@/lib/api";
+import type { AudioTags, Licence, LicenceScope } from "@/lib/api";
 import { useTrackBusy, useUpdateLicence } from "@/lib/query/hooks";
+import { suggestionsFrom } from "./file-suggestions";
 import {
   RIGHTS_BASES,
   licenceFormSchema,
@@ -59,9 +60,10 @@ interface LicenceFormProps {
   scope: LicenceScope;
   licence: Licence;
   canEdit: boolean;
+  tags?: AudioTags | null; // what the audio file says about itself
 }
 
-export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormProps) {
+export function LicenceForm({ trackId, scope, licence, canEdit, tags }: LicenceFormProps) {
   const save = useUpdateLicence(trackId);
   const busy = useTrackBusy(trackId);
   const inFlight = useRef(false);
@@ -70,6 +72,8 @@ export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormPro
     handleSubmit,
     reset,
     control,
+    getValues,
+    setValue,
     formState: { errors, isDirty },
   } = useForm<LicenceFormValues>({
     resolver: zodResolver(licenceFormSchema),
@@ -78,6 +82,17 @@ export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormPro
     resetOptions: { keepDirtyValues: true },
   });
   const attributionRequired = useWatch({ control, name: "attribution_required" });
+
+  // Offered only for fields that are still empty in what was saved, and never filled in unasked.
+  const suggestions = Object.entries(suggestionsFrom(tags, scope)).filter(
+    ([name]) => !licence[name as keyof Licence],
+  ) as [keyof LicenceFormValues, string][];
+
+  function fillFromFile() {
+    for (const [name, value] of suggestions) {
+      if (!getValues(name)) setValue(name, value, { shouldDirty: true, shouldValidate: true });
+    }
+  }
 
   const title = TITLES[scope];
   const id = (name: string) => `${scope.toLowerCase()}-${name}`;
@@ -106,6 +121,17 @@ export function LicenceForm({ trackId, scope, licence, canEdit }: LicenceFormPro
 
   return (
     <form onSubmit={onSubmit} noValidate aria-label={`${title} licence`} className="mt-4 space-y-4">
+      {canEdit && suggestions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-neutral-800/60 p-3 text-xs">
+          <p className="min-w-0 flex-1 break-words text-neutral-300">
+            The audio file mentions: {suggestions.map(([, value]) => value).join(" · ")}. Check it
+            before you save: it is not proof.
+          </p>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={fillFromFile}>
+            Fill in the empty fields
+          </Button>
+        </div>
+      )}
       <fieldset disabled={!canEdit} className="grid gap-4 sm:grid-cols-2">
         <Field id={id("basis")} label="Rights basis">
           <select id={id("basis")} className={controlClass} {...register("basis")}>

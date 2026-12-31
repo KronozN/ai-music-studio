@@ -264,6 +264,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tracks/inspect-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Inspect Audio
+         * @description Read a file's length and tags to fill in a form. Nothing is stored.
+         */
+        post: operations["inspect_audio_api_v1_tracks_inspect_audio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tracks/removed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Removed Tracks */
+        get: operations["list_removed_tracks_api_v1_tracks_removed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tracks/{track_id}": {
         parameters: {
             query?: never;
@@ -384,6 +421,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tracks/{track_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Track
+         * @description Remove the track for good. Call it again if audio_erased_at comes back empty.
+         */
+        post: operations["remove_track_api_v1_tracks__track_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tracks/{track_id}/rights/decision": {
         parameters: {
             query?: never;
@@ -460,6 +517,12 @@ export interface components {
             /** Self Approved */
             self_approved: boolean;
         };
+        /** AudioInspection */
+        AudioInspection: {
+            /** Duration Seconds */
+            duration_seconds: number;
+            tags: components["schemas"]["AudioTags"];
+        };
         /** AudioRead */
         AudioRead: {
             /** Added By */
@@ -485,6 +548,29 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+            tags: components["schemas"]["AudioTags"] | null;
+        };
+        /**
+         * AudioTags
+         * @description What the file says about itself. Unchecked: a suggestion, never proof of rights.
+         */
+        AudioTags: {
+            /** Album */
+            album?: string | null;
+            /** Artist */
+            artist?: string | null;
+            /** Copyright */
+            copyright?: string | null;
+            /** Isrc */
+            isrc?: string | null;
+            /** Licence */
+            licence?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /** Publisher */
+            publisher?: string | null;
+            /** Title */
+            title?: string | null;
         };
         /** Blocker */
         Blocker: {
@@ -512,6 +598,11 @@ export interface components {
             kind: components["schemas"]["EvidenceKind"];
             /** Reference */
             reference?: string | null;
+        };
+        /** Body_inspect_audio_api_v1_tracks_inspect_audio_post */
+        Body_inspect_audio_api_v1_tracks_inspect_audio_post: {
+            /** File */
+            file: string;
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -909,6 +1000,36 @@ export interface components {
             position: number;
             track: components["schemas"]["TrackRead"];
         };
+        /**
+         * RemovalReason
+         * @description Why a track was taken out of the library for good.
+         * @enum {string}
+         */
+        RemovalReason: "COPYRIGHT" | "DUPLICATE" | "MISTAKE" | "OTHER";
+        /** RemovedTrackRead */
+        RemovedTrackRead: {
+            /** Artist Or Provider */
+            artist_or_provider: string | null;
+            /** Audio Erased At */
+            audio_erased_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Removal Note */
+            removal_note: string | null;
+            removal_reason: components["schemas"]["RemovalReason"];
+            /**
+             * Removed At
+             * Format: date-time
+             */
+            removed_at: string;
+            /** Removed By */
+            removed_by: string;
+            /** Title */
+            title: string;
+        };
         /** RenderReadiness */
         RenderReadiness: {
             /** Blockers */
@@ -995,6 +1116,11 @@ export interface components {
         };
         /** TrackDetail */
         TrackDetail: {
+            /**
+             * Also Used By
+             * @default []
+             */
+            also_used_by?: string[];
             /** Approvals */
             approvals: components["schemas"]["ApprovalRead"][];
             /** Artist Or Provider */
@@ -1060,6 +1186,12 @@ export interface components {
             source_url: string | null;
             /** Title */
             title: string;
+        };
+        /** TrackRemoval */
+        TrackRemoval: {
+            /** Note */
+            note?: string | null;
+            reason: components["schemas"]["RemovalReason"];
         };
         /**
          * TrackUpdate
@@ -1774,6 +1906,72 @@ export interface operations {
             };
         };
     };
+    inspect_audio_api_v1_tracks_inspect_audio_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_inspect_audio_api_v1_tracks_inspect_audio_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioInspection"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_removed_tracks_api_v1_tracks_removed_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedTrackRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_track_api_v1_tracks__track_id__get: {
         parameters: {
             query?: never;
@@ -2048,6 +2246,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_track_api_v1_tracks__track_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrackRemoval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedTrackRead"];
                 };
             };
             /** @description Validation Error */

@@ -7,7 +7,10 @@ import userEvent from "@testing-library/user-event";
 import { ApiError, api } from "@/lib/api";
 import TrackRightsPage from "./page";
 
-vi.mock("next/navigation", () => ({ useParams: () => ({ id: "t1" }) }));
+vi.mock("next/navigation", () => ({
+  useParams: () => ({ id: "t1" }),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {

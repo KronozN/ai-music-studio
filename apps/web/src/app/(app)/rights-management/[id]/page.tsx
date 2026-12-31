@@ -11,6 +11,7 @@ import { LicenceForm } from "@/features/rights/licence-form";
 import { LICENCE_SCOPES } from "@/features/rights/licence-schema";
 import { ReviewPanel } from "@/features/rights/review-panel";
 import { AudioPanel } from "@/features/tracks/audio-panel";
+import { RemoveTrack } from "@/features/tracks/remove-track";
 import type { EvidenceCoverage, LicenceScope } from "@/lib/api";
 import { useMe, useTrack } from "@/lib/query/hooks";
 
@@ -133,6 +134,7 @@ export default function TrackRightsPage() {
                 scope={scope}
                 licence={licence}
                 canEdit={canEdit}
+                tags={track.audio?.tags}
               />
             ) : (
               <p className="mt-3 text-sm text-neutral-500">
@@ -248,6 +250,20 @@ export default function TrackRightsPage() {
           ))}
         </ul>
       </section>
+
+      {(canEdit || (canReview && !me.isError)) && (
+        <section className={card}>
+          <h2 className="font-semibold">Remove track</h2>
+          <p className="mt-1 text-xs text-neutral-400">
+            For a copyright problem, a duplicate or a mistake.
+          </p>
+          <RemoveTrack
+            trackId={track.id}
+            title={track.title}
+            alsoUsedBy={track.also_used_by}
+          />
+        </section>
+      )}
     </div>
   );
 }

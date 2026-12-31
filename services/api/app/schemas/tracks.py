@@ -3,7 +3,7 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from ams_core.enums import EvidenceKind, RightsBasis, RightsStatus, SourceType
+from ams_core.enums import EvidenceKind, RemovalReason, RightsBasis, RightsStatus, SourceType
 from ams_core.licences import EvidenceCoverage, LicenceScope
 from pydantic import (
     BaseModel,
@@ -54,6 +54,26 @@ class TrackRead(BaseModel):
     created_at: UtcDatetime
 
 
+class AudioTags(BaseModel):
+    """What the file says about itself. Unchecked: a suggestion, never proof of rights."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str | None = None
+    artist: str | None = None
+    album: str | None = None
+    copyright: str | None = None
+    publisher: str | None = None
+    licence: str | None = None
+    licence_url: str | None = None
+    isrc: str | None = None
+
+
+class AudioInspection(BaseModel):
+    duration_seconds: int
+    tags: AudioTags
+
+
 class AudioRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -65,6 +85,7 @@ class AudioRead(BaseModel):
     duration_ms: int
     sample_rate: int
     channels: int
+    tags: AudioTags | None
     added_by: str
     created_at: UtcDatetime
 
@@ -230,6 +251,7 @@ class TrackDetail(TrackRead):
     events: list[EventRead]
     approvals: list[ApprovalRead]
     unmet_requirements: list[str] = []
+    also_used_by: list[str] = []  # other tracks with the same recording
 
 
 class DecisionRequest(BaseModel):
@@ -254,3 +276,28 @@ class RevokeRequest(BaseModel):
         if not value:
             raise ValueError("a reason is required to revoke an approval")
         return value
+
+
+class TrackRemoval(BaseModel):
+    reason: RemovalReason
+    note: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def explain_when_it_matters(self) -> "TrackRemoval":
+        self.note = (self.note or "").strip() or None
+        if self.note is None and self.reason in (RemovalReason.COPYRIGHT, RemovalReason.OTHER):
+            raise ValueError("say what happened, for example who claimed the copyright")
+        return self
+
+
+class RemovedTrackRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    title: str
+    artist_or_provider: str | None
+    removal_reason: RemovalReason
+    removal_note: str | None
+    removed_by: str
+    removed_at: UtcDatetime
+    audio_erased_at: UtcDatetime | None

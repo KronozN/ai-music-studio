@@ -2,6 +2,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import {
   api,
   type ApiError,
+  type AudioInspection,
   type Evidence,
   type EvidenceCreate,
   type EvidenceFileUpload,
@@ -15,10 +16,12 @@ import {
   type PlaylistCreate,
   type PlaylistTrack,
   type Readiness,
+  type RemovedTrack,
   type RenderRequest,
   type TrackAudio,
   type TrackCreate,
   type TrackDetail,
+  type TrackRemoval,
   type TrackSummary,
 } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
@@ -193,11 +196,54 @@ export function useTrack(id: string) {
   });
 }
 
+export type NewTrack = { payload: TrackCreate; file: File | null };
+export type CreatedTrack = { track: TrackSummary; audioError: string | null };
+
+/** Adds the track, then its audio. If only the audio fails, the track is still there to fix. */
 export function useCreateTrack() {
   const queryClient = useQueryClient();
-  return useMutation<TrackSummary, ApiError, TrackCreate>({
-    mutationFn: (payload) => api.createTrack(payload),
+  return useMutation<CreatedTrack, ApiError, NewTrack>({
+    mutationFn: async ({ payload, file }) => {
+      const track = await api.createTrack(payload);
+      if (!file) return { track, audioError: null };
+      try {
+        await api.addAudio(track.id, file);
+        return { track, audioError: null };
+      } catch (error) {
+        return { track, audioError: error instanceof Error ? error.message : "Unknown error" };
+      }
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tracks }),
+  });
+}
+
+/** Reads a file's length and tags to fill in the form. The API stores nothing. */
+export function useInspectAudio() {
+  return useMutation<AudioInspection, ApiError, File>({
+    mutationFn: (file) => api.inspectAudio(file),
+  });
+}
+
+export function useRemovedTracks() {
+  return useQuery<RemovedTrack[], ApiError>({
+    queryKey: queryKeys.removedTracks,
+    queryFn: () => api.listRemovedTracks(),
+  });
+}
+
+export function useRemoveTrack() {
+  const queryClient = useQueryClient();
+  return useMutation<RemovedTrack, ApiError, { id: string; payload: TrackRemoval }>({
+    mutationFn: ({ id, payload }) => api.removeTrack(id, payload),
+    onSuccess: async (_removed, { id }) => {
+      // Forget the track instead of refreshing it: the API now answers 404 for it.
+      await queryClient.cancelQueries({ queryKey: queryKeys.track(id), exact: true });
+      queryClient.removeQueries({ queryKey: queryKeys.track(id), exact: true });
+      // Other tracks may have listed this one as using the same recording.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tracks });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.removedTracks });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.playlists });
+    },
   });
 }
 

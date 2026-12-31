@@ -16,9 +16,11 @@ from ams_db.models import (
 from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
+from app.repositories import tracks as repo
 from app.schemas import EvidenceCreate, LicenceUpdate, TrackCreate
 from app.services import workspaces
 from app.services.audio_files import EXTENSIONS, CheckedAudio
+from app.services.audio_tags import read_tags
 from app.services.errors import Conflict, PermissionDenied, Unavailable
 from app.services.storage import EvidenceStorage, StorageError
 
@@ -48,7 +50,7 @@ def _record(
     )
 
 
-def _transition(
+def transition(
     track: Track,
     to_status: RightsStatus,
     event: str,
@@ -68,9 +70,9 @@ def _log(track: Track, event: str, actor: AuthUser, comments: str | None) -> Non
 def _record_edit(track: Track, event: str, actor: AuthUser, note: str) -> None:
     """A change to what was reviewed: an approval no longer holds, and a rejection reopens."""
     if track.rights_status == RightsStatus.APPROVED.value:
-        _transition(track, RightsStatus.PENDING_REVIEW, "INVALIDATED_BY_EDIT", actor, note)
+        transition(track, RightsStatus.PENDING_REVIEW, "INVALIDATED_BY_EDIT", actor, note)
     elif track.rights_status == RightsStatus.REJECTED.value:
-        _transition(track, RightsStatus.PENDING, "REOPENED_BY_EDIT", actor, note)
+        transition(track, RightsStatus.PENDING, "REOPENED_BY_EDIT", actor, note)
     else:
         _log(track, event, actor, note)
 
@@ -146,8 +148,36 @@ def create_track(db: Session, workspace_id: UUID, data: TrackCreate, actor: Auth
     return track
 
 
+def _lock(db: Session, track: Track) -> None:
+    """Hold the track and read it again, so a change made meanwhile is never overwritten."""
+    db.refresh(track, with_for_update=True)
+    if track.removed_at is not None:
+        raise Conflict("This track was removed.")
+
+
+def refuse_removed_recording(db: Session, workspace_id: UUID, sha256: str) -> None:
+    """A recording taken out over copyright must not come back under another title."""
+    if repo.removed_over_copyright(db, workspace_id, sha256):
+        raise Conflict(
+            "This recording was removed from your library because of a copyright problem, "
+            "so it cannot be added again."
+        )
+
+
+def unmet(db: Session, track: Track) -> list[str]:
+    """Everything that stops this track from being submitted or approved."""
+    problems = unmet_requirements(track)
+    if track.audio and repo.removed_over_copyright(db, track.workspace_id, track.audio.sha256):
+        removed = (
+            "Audio: this recording was removed over a copyright problem. "
+            "Replace the audio or remove this track."
+        )
+        problems = [removed, *problems]
+    return problems
+
+
 def set_length(db: Session, track: Track, seconds: int) -> Track:
-    db.refresh(track, with_for_update=True)  # an upload may have just finished
+    _lock(db, track)  # an upload may have just finished
     if track.has_audio:
         raise Conflict("This track's length comes from its audio file.")
     track.duration_seconds = seconds
@@ -159,6 +189,7 @@ def set_length(db: Session, track: Track, seconds: int) -> Track:
 def update_licence(
     db: Session, track: Track, scope: LicenceScope, data: LicenceUpdate, actor: AuthUser
 ) -> Track:
+    _lock(db, track)
     licence = _licence(track, scope)
     values = data.model_dump()
     values["basis"] = data.basis.value
@@ -179,6 +210,7 @@ def update_licence(
 
 
 def add_evidence(db: Session, track: Track, data: EvidenceCreate, actor: AuthUser) -> Track:
+    _lock(db, track)
     track.evidence.append(
         LicenseEvidence(
             workspace_id=track.workspace_id,
@@ -240,6 +272,7 @@ def add_evidence_file(
         raise Unavailable("The file could not be stored. Try again.") from exc
 
     try:
+        _lock(db, track)  # it may have been removed during the transfer
         track.evidence.append(
             LicenseEvidence(
                 workspace_id=track.workspace_id,
@@ -293,6 +326,7 @@ def add_audio(
     if track.audio and track.audio.sha256 == checked.sha256:
         return track  # the same file must not invalidate an approval
 
+    tags = read_tags(content)
     path = f"audio/{track.workspace_id}/{track.id}/{uuid4()}{EXTENSIONS[checked.content_type]}"
     db.commit()  # give the connection back: a slow transfer must not hold it
     try:
@@ -304,7 +338,9 @@ def add_audio(
     try:
         # The upload can take minutes. Read the status again, so that an approval given
         # meanwhile does not cover a file its reviewer never heard.
-        db.refresh(track, with_for_update=True)
+        repo.lock_recording(db, track.workspace_id, checked.sha256)
+        _lock(db, track)
+        refuse_removed_recording(db, track.workspace_id, checked.sha256)
         if track.audio and track.audio.sha256 == checked.sha256:
             db.commit()  # the same file arrived twice at once; the other upload won
             _discard(storage, path)
@@ -320,6 +356,7 @@ def add_audio(
                 duration_ms=checked.duration_ms,
                 sample_rate=checked.sample_rate,
                 channels=checked.channels,
+                tags=tags,
                 added_by=actor.label,
                 added_by_id=actor.id,
             )
@@ -344,14 +381,14 @@ def add_audio(
 
 
 def submit_for_review(db: Session, track: Track, actor: AuthUser) -> Track:
+    _lock(db, track)
     if track.rights_status != RightsStatus.PENDING.value:
         raise Conflict(
             f"Only PENDING tracks can be submitted for review (current: {track.rights_status})."
         )
-    unmet = unmet_requirements(track)
-    if unmet:
-        raise Conflict("Rights details are incomplete.", unmet)
-    _transition(track, RightsStatus.PENDING_REVIEW, "SUBMITTED", actor, None)
+    if problems := unmet(db, track):
+        raise Conflict("Rights details are incomplete.", problems)
+    transition(track, RightsStatus.PENDING_REVIEW, "SUBMITTED", actor, None)
     db.commit()
     db.refresh(track)
     return track
@@ -366,7 +403,7 @@ def decide(
     audio_id: int | None = None,
 ) -> Track:
     """audio_id names the recording the reviewer had in front of them."""
-    db.refresh(track, with_for_update=True)
+    _lock(db, track)
     if track.rights_status != RightsStatus.PENDING_REVIEW.value:
         raise Conflict(
             f"Only tracks in PENDING_REVIEW can be decided (current: {track.rights_status})."
@@ -384,15 +421,14 @@ def decide(
             raise PermissionDenied(
                 "You submitted or changed this track, so a different reviewer must approve it."
             )
-        unmet = unmet_requirements(track)
-        if unmet:
-            raise Conflict("Cannot approve: requirements are unmet.", unmet)
-        _transition(
+        if problems := unmet(db, track):
+            raise Conflict("Cannot approve: requirements are unmet.", problems)
+        transition(
             track, RightsStatus.APPROVED, "APPROVED", actor, comments, self_approved=self_review
         )
         _decision(track, "APPROVED", actor, comments, self_approved=self_review)
     else:
-        _transition(track, RightsStatus.REJECTED, "REJECTED", actor, comments)
+        transition(track, RightsStatus.REJECTED, "REJECTED", actor, comments)
         _decision(track, "REJECTED", actor, comments)
 
     db.commit()
@@ -402,9 +438,10 @@ def decide(
 
 def revoke(db: Session, track: Track, actor: AuthUser, reason: str) -> Track:
     """Withdraw an approval. Safe direction, so no four-eyes rule; the reason is mandatory."""
+    _lock(db, track)
     if track.rights_status != RightsStatus.APPROVED.value:
         raise Conflict(f"Only APPROVED tracks can be revoked (current: {track.rights_status}).")
-    _transition(track, RightsStatus.REJECTED, "REVOKED", actor, reason)
+    transition(track, RightsStatus.REJECTED, "REVOKED", actor, reason)
     _decision(track, "REVOKED", actor, reason)
     db.commit()
     db.refresh(track)

@@ -28,7 +28,7 @@ class AudioFileError(ValueError):
     """The file cannot be accepted. The message is safe to show to the user."""
 
 
-class _Unreadable(Exception):
+class Unreadable(Exception):
     pass
 
 
@@ -59,7 +59,7 @@ def _wav(data: bytes) -> Measures:
             # Some tools write a placeholder size, so count only the bytes that are here.
             return min(size, len(data) - pos) / bytes_per_second, rate, channels
         pos += size + size % 2
-    raise _Unreadable
+    raise Unreadable
 
 
 def _flac(data: bytes, start: int) -> Measures:
@@ -108,11 +108,11 @@ def _mp3(data: bytes, start: int) -> Measures:
             junk += following - pos
             pos = following
     if first is None:
-        raise _Unreadable
+        raise Unreadable
     return seconds, *first
 
 
-def _boxes(data: bytes, start: int, end: int) -> Iterator[tuple[bytes, int, int]]:
+def boxes(data: bytes, start: int, end: int) -> Iterator[tuple[bytes, int, int]]:
     """The MP4 boxes between two positions: name, and where the content starts and ends."""
     pos = start
     for _ in range(_MAX_PARTS):
@@ -125,52 +125,52 @@ def _boxes(data: bytes, start: int, end: int) -> Iterator[tuple[bytes, int, int]
             body += 8
         stop = end if size == 0 else pos + size
         if stop < body or stop > end:
-            raise _Unreadable  # damaged, or cut short
+            raise Unreadable  # damaged, or cut short
         yield name, body, stop
         pos = stop
-    raise _Unreadable
+    raise Unreadable
 
 
-def _box(data: bytes, start: int, end: int, *path: bytes) -> tuple[int, int]:
+def box(data: bytes, start: int, end: int, *path: bytes) -> tuple[int, int]:
     for wanted in path:
-        for name, body, stop in _boxes(data, start, end):
+        for name, body, stop in boxes(data, start, end):
             if name == wanted:
                 start, end = body, stop
                 break
         else:
-            raise _Unreadable
+            raise Unreadable
     return start, end
 
 
 def _mp4(data: bytes) -> Measures:
     found: Measures | None = None
-    start, end = _box(data, 0, len(data), b"moov")
+    start, end = box(data, 0, len(data), b"moov")
     # Read the outer level to its end, so that a file that was cut short is noticed.
-    for _ in _boxes(data, 0, len(data)):
+    for _ in boxes(data, 0, len(data)):
         pass
-    for name, body, stop in _boxes(data, start, end):
+    for name, body, stop in boxes(data, start, end):
         if name != b"trak":
             continue
-        media = _box(data, body, stop, b"mdia")
-        handler = _box(data, *media, b"hdlr")[0]
+        media = box(data, body, stop, b"mdia")
+        handler = box(data, *media, b"hdlr")[0]
         kind = data[handler + 8 : handler + 12]
         if kind == b"vide":
             raise AudioFileError("This file contains video. Upload only the audio.")
         if kind != b"soun" or found:
             continue
-        times = _box(data, *media, b"mdhd")[0]
+        times = box(data, *media, b"mdhd")[0]
         layout, offset = (">IQ", 20) if data[times] == 1 else (">II", 12)
         scale, length = struct.unpack_from(layout, data, times + offset)
-        entry = _box(data, *media, b"minf", b"stbl", b"stsd")[0] + 8
+        entry = box(data, *media, b"minf", b"stbl", b"stsd")[0] + 8
         (channels,) = struct.unpack_from(">H", data, entry + 24)
         (rate,) = struct.unpack_from(">H", data, entry + 32)
         found = length / scale, rate or scale, channels
     if found is None:
-        raise _Unreadable
+        raise Unreadable
     return found
 
 
-def _after_id3(data: bytes) -> int:
+def after_id3(data: bytes) -> int:
     """Where the audio starts: any format can have an ID3 tag in front."""
     if data[:3] != b"ID3" or len(data) < 10:
         return 0
@@ -181,7 +181,7 @@ def _after_id3(data: bytes) -> int:
 
 
 def _measure(data: bytes) -> tuple[str, Measures]:
-    start = _after_id3(data)
+    start = after_id3(data)
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
         return "audio/wav", _wav(data)
     if data[start : start + 4] == b"fLaC":
@@ -201,7 +201,7 @@ def check_audio(file_name: str, data: bytes) -> CheckedAudio:
     damaged = "The audio could not be read. The file may be damaged."
     try:
         content_type, (seconds, rate, channels) = _measure(data)
-    except (_Unreadable, struct.error, IndexError, ZeroDivisionError) as exc:
+    except (Unreadable, struct.error, IndexError, ZeroDivisionError) as exc:
         raise AudioFileError(damaged) from exc
     duration_ms = round(seconds * 1000)
     if duration_ms <= 0 or rate <= 0 or channels <= 0:

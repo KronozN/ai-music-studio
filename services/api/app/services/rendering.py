@@ -30,6 +30,9 @@ def add_track(db: Session, playlist: Playlist, track: Track) -> None:
     if track.workspace_id != playlist.workspace_id:
         # Callers load both through scoped lookups, so this is a programming error.
         raise ValueError("track and playlist belong to different workspaces")
+    # The same order as the planner and removal: the playlist first, then the track.
+    db.refresh(playlist, with_for_update=True)
+    db.refresh(track, with_for_update=True)  # it may have been removed a moment ago
     if track.rights_status == RightsStatus.REJECTED.value:
         raise Conflict("Rejected tracks cannot be added to a playlist.")
 
@@ -60,7 +63,8 @@ def add_track(db: Session, playlist: Playlist, track: Track) -> None:
     db.commit()
 
 
-def remove_track(db: Session, workspace_id: UUID, playlist_id: UUID, track_id: UUID) -> bool:
+def take_out(db: Session, workspace_id: UUID, playlist_id: UUID, track_id: UUID) -> bool:
+    """Remove the link and close the gap. The caller holds the playlist's lock and commits."""
     link = db.scalar(
         select(PlaylistTrack).where(
             PlaylistTrack.workspace_id == workspace_id,
@@ -74,6 +78,17 @@ def remove_track(db: Session, workspace_id: UUID, playlist_id: UUID, track_id: U
     db.flush()  # autoflush is off, so flush before re-reading
     for index, (item, _track) in enumerate(list_items(db, workspace_id, playlist_id), start=1):
         item.position = index
+    return True
+
+
+def remove_track(db: Session, workspace_id: UUID, playlist_id: UUID, track_id: UUID) -> bool:
+    db.execute(
+        select(Playlist.id)
+        .where(Playlist.workspace_id == workspace_id, Playlist.id == playlist_id)
+        .with_for_update()
+    )
+    if not take_out(db, workspace_id, playlist_id, track_id):
+        return False
     db.commit()
     return True
 

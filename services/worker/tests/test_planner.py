@@ -323,3 +323,24 @@ def test_nothing_is_bought_before_the_database_is_migrated(world, run, load, eng
     job = load(job_id)
     assert (job.status, provider.calls, _cost(job)) == ("FAILED", 0, [Decimal(0)])
     assert "pnpm db:migrate" in job.error
+
+
+def test_a_removed_track_is_never_planned_or_applied(world, run, load, sessions, approve):
+    def remove(title):
+        with sessions.begin() as db:
+            track = db.get(Track, world.ids[title])
+            track.removed_at, track.removed_by = track.created_at, "ana@example.com"
+            track.removed_by_id, track.removal_reason = uuid.uuid4(), "COPYRIGHT"
+
+    remove("Alpha")
+    job_id = world.job()
+    run(job_id)
+    planned = [t["id"] for t in load(job_id).stages[0].output["tracks"]]
+    assert planned and str(world.ids["Alpha"]) not in planned
+
+    remove("Beta")
+    approve(job_id)
+    run(job_id)
+    job = load(job_id)
+    assert job.status == "FAILED"
+    assert "rejected or removed" in job.error

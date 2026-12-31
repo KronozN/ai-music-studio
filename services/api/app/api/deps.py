@@ -88,11 +88,13 @@ def get_request_context(
     return RequestContext(user=user, workspace_id=member.workspace_id, role=member.role)
 
 
-def require_permission(permission: Permission):
+def require_permission(*allowed: Permission):
+    """Any one of the permissions is enough."""
+
     def dependency(
         ctx: Annotated[RequestContext, Depends(get_request_context)],
     ) -> RequestContext:
-        if not can(ctx.role, permission):
+        if not any(can(ctx.role, permission) for permission in allowed):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Your role ({ctx.role}) is not allowed to do this.",
@@ -125,7 +127,19 @@ def get_media_storage() -> EvidenceStorage:
     return _storage(settings.media_bucket)
 
 
+def get_media_storage_if_configured() -> EvidenceStorage | None:
+    """For removing a track, which must work even when its files cannot be erased yet."""
+    try:
+        return get_media_storage()
+    except HTTPException:
+        return None
+
+
 CanRead = Annotated[RequestContext, Depends(require_permission(Permission.READ))]
 CanEdit = Annotated[RequestContext, Depends(require_permission(Permission.EDIT_CONTENT))]
 CanReview = Annotated[RequestContext, Depends(require_permission(Permission.REVIEW_RIGHTS))]
+CanRemove = Annotated[
+    RequestContext,
+    Depends(require_permission(Permission.EDIT_CONTENT, Permission.REVIEW_RIGHTS)),
+]
 CanRequestRender = Annotated[RequestContext, Depends(require_permission(Permission.REQUEST_RENDER))]

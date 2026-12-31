@@ -52,6 +52,23 @@
         "title": "ApprovalRead",
         "type": "object"
       },
+      "AudioInspection": {
+        "properties": {
+          "duration_seconds": {
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "tags": {
+            "$ref": "#/components/schemas/AudioTags"
+          }
+        },
+        "required": [
+          "duration_seconds",
+          "tags"
+        ],
+        "title": "AudioInspection",
+        "type": "object"
+      },
       "AudioRead": {
         "properties": {
           "added_by": {
@@ -94,6 +111,16 @@
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudioTags"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -105,10 +132,106 @@
           "duration_ms",
           "sample_rate",
           "channels",
+          "tags",
           "added_by",
           "created_at"
         ],
         "title": "AudioRead",
+        "type": "object"
+      },
+      "AudioTags": {
+        "description": "What the file says about itself. Unchecked: a suggestion, never proof of rights.",
+        "properties": {
+          "album": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Album"
+          },
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist"
+          },
+          "copyright": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copyright"
+          },
+          "isrc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isrc"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "AudioTags",
         "type": "object"
       },
       "Blocker": {
@@ -211,6 +334,20 @@
           "file"
         ],
         "title": "Body_add_evidence_file_api_v1_tracks__track_id__evidence_files_post",
+        "type": "object"
+      },
+      "Body_inspect_audio_api_v1_tracks_inspect_audio_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_inspect_audio_api_v1_tracks_inspect_audio_post",
         "type": "object"
       },
       "DecisionRequest": {
@@ -1444,6 +1581,88 @@
         "title": "PlaylistTrackRead",
         "type": "object"
       },
+      "RemovalReason": {
+        "description": "Why a track was taken out of the library for good.",
+        "enum": [
+          "COPYRIGHT",
+          "DUPLICATE",
+          "MISTAKE",
+          "OTHER"
+        ],
+        "title": "RemovalReason",
+        "type": "string"
+      },
+      "RemovedTrackRead": {
+        "properties": {
+          "artist_or_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist Or Provider"
+          },
+          "audio_erased_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audio Erased At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "removal_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removal Note"
+          },
+          "removal_reason": {
+            "$ref": "#/components/schemas/RemovalReason"
+          },
+          "removed_at": {
+            "format": "date-time",
+            "title": "Removed At",
+            "type": "string"
+          },
+          "removed_by": {
+            "title": "Removed By",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "artist_or_provider",
+          "removal_reason",
+          "removal_note",
+          "removed_by",
+          "removed_at",
+          "audio_erased_at"
+        ],
+        "title": "RemovedTrackRead",
+        "type": "object"
+      },
       "RenderReadiness": {
         "properties": {
           "blockers": {
@@ -1651,6 +1870,14 @@
       },
       "TrackDetail": {
         "properties": {
+          "also_used_by": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Also Used By",
+            "type": "array"
+          },
           "approvals": {
             "items": {
               "$ref": "#/components/schemas/ApprovalRead"
@@ -1856,6 +2083,30 @@
           "created_at"
         ],
         "title": "TrackRead",
+        "type": "object"
+      },
+      "TrackRemoval": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/RemovalReason"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "TrackRemoval",
         "type": "object"
       },
       "TrackUpdate": {
@@ -3272,6 +3523,129 @@
         ]
       }
     },
+    "/api/v1/tracks/inspect-audio": {
+      "post": {
+        "description": "Read a file's length and tags to fill in a form. Nothing is stored.",
+        "operationId": "inspect_audio_api_v1_tracks_inspect_audio_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_audio_api_v1_tracks_inspect_audio_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioInspection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Inspect Audio",
+        "tags": [
+          "tracks & rights"
+        ]
+      }
+    },
+    "/api/v1/tracks/removed": {
+      "get": {
+        "operationId": "list_removed_tracks_api_v1_tracks_removed_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RemovedTrackRead"
+                  },
+                  "title": "Response List Removed Tracks Api V1 Tracks Removed Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Removed Tracks",
+        "tags": [
+          "tracks & rights"
+        ]
+      }
+    },
     "/api/v1/tracks/{track_id}": {
       "get": {
         "operationId": "get_track_api_v1_tracks__track_id__get",
@@ -3855,6 +4229,81 @@
           }
         ],
         "summary": "Update Licence",
+        "tags": [
+          "tracks & rights"
+        ]
+      }
+    },
+    "/api/v1/tracks/{track_id}/remove": {
+      "post": {
+        "description": "Remove the track for good. Call it again if audio_erased_at comes back empty.",
+        "operationId": "remove_track_api_v1_tracks__track_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackRemoval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedTrackRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Track",
         "tags": [
           "tracks & rights"
         ]

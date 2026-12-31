@@ -21,6 +21,7 @@ const audio = {
   duration_ms: 225_400,
   sample_rate: 44_100,
   channels: 2,
+  tags: null,
   added_by: "ana@example.com",
   created_at: "2026-12-31T00:00:00Z",
 };
@@ -130,4 +131,12 @@ it("offers Listen again after leaving the page and coming back", async () => {
   await waitFor(() => expect(screen.queryByLabelText("Play dawn.mp3")).not.toBeInTheDocument());
   view.rerender(page("visible"));
   expect(await screen.findByRole("button", { name: "Listen" })).toBeVisible();
+});
+
+it("shows what the file says, and which other tracks hold the same recording", () => {
+  const tags = { title: "Dawn", copyright: "© 2024 Acme" };
+  renderPanel(track({ audio: { ...audio, tags }, also_used_by: ["Dusk"] } as never));
+  expect(screen.getByText("© 2024 Acme")).toBeInTheDocument();
+  expect(screen.getByText(/not proof of rights/)).toBeInTheDocument();
+  expect(screen.getByText("The same recording is also on: Dusk.")).toBeInTheDocument();
 });
