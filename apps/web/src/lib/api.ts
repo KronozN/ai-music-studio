@@ -52,6 +52,7 @@ export type RenderRequest = Schemas["RenderRequestRead"];
 export type Me = Schemas["MeResponse"];
 export type Job = Schemas["JobDetail"];
 export type PlaylistPlan = Schemas["PlaylistPlanRead"];
+export type RenderedVideo = Schemas["RenderedVideoRead"];
 export type JobStep = Schemas["JobStepRead"];
 export type JobCreate = Schemas["JobCreate"];
 export type JobDecision = Schemas["JobDecision"]["decision"];
@@ -275,7 +276,17 @@ export const api = {
     request<PlaylistTrack[]>(`/playlists/${id}/tracks/${trackId}`, json("DELETE")),
   getReadiness: (id: string) => request<Readiness>(`/playlists/${id}/render-readiness`),
   requestRender: (id: string, renderType: "PREVIEW" | "FINAL") =>
-    request<RenderRequest>(`/playlists/${id}/render-requests`, json("POST", { render_type: renderType })),
+    // Longer than usual: the API asks storage for a link to every track first.
+    request<RenderRequest>(
+      `/playlists/${id}/render-requests`,
+      json("POST", { render_type: renderType }),
+      { timeoutMs: TRANSFER_BASE_MS },
+    ),
+  getRenderVideo: (id: string, requestId: string, sizeBytes: number) =>
+    request<Blob>(`/playlists/${id}/render-requests/${requestId}/video`, undefined, {
+      as: "blob",
+      timeoutMs: transferTimeoutMs(sizeBytes),
+    }),
   listRenders: (id: string) => request<RenderRequest[]>(`/playlists/${id}/render-requests`),
 
   listJobs: (playlistId: string) => request<Job[]>(`/playlists/${playlistId}/jobs`),

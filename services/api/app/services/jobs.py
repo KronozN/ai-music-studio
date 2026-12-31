@@ -22,7 +22,14 @@ from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
 from app.repositories import jobs as repo
-from app.schemas import JobCreate, JobDetail, JobStageRead, JobStepRead, PlaylistPlanRead
+from app.schemas import (
+    JobCreate,
+    JobDetail,
+    JobStageRead,
+    JobStepRead,
+    PlaylistPlanRead,
+    RenderedVideoRead,
+)
 from app.services.errors import Conflict
 
 
@@ -39,6 +46,13 @@ def _plan(job: ProductionJob) -> PlaylistPlanRead | None:
     for stage in job.stages:
         if stage.stage == "plan" and stage.status == StageStatus.COMPLETED.value:
             return PlaylistPlanRead.model_validate(stage.output)
+    return None
+
+
+def _render(job: ProductionJob) -> RenderedVideoRead | None:
+    for stage in job.stages:
+        if stage.stage == "render" and stage.status == StageStatus.COMPLETED.value:
+            return RenderedVideoRead.model_validate(stage.output)
     return None
 
 
@@ -70,6 +84,7 @@ def detail(job: ProductionJob) -> JobDetail:
         steps=steps,
         stages=[JobStageRead.model_validate(s) for s in job.stages],
         plan=_plan(job),
+        render=_render(job),
     )
 
 
@@ -89,6 +104,8 @@ def create(
     """Save a job, or return the one this key already created."""
     if data.kind == JobKind.AUDIO_CHECK:
         raise Conflict("An audio check starts from a track, not from a playlist.")
+    if data.kind == JobKind.RENDER_PREVIEW:
+        raise Conflict("Ask for a preview video instead of starting this job directly.")
     if not is_runnable_kind(data.kind):
         raise Conflict(f"{data.kind.value} jobs are not available yet.")
 
@@ -153,6 +170,8 @@ def retry(db: Session, workspace_id: UUID, job_id: UUID) -> ProductionJob | None
     if job.kind == JobKind.AUDIO_CHECK.value:
         # Its link to the file may have expired; a new check gets a new one.
         raise Conflict("Start the audio check again from the track's page.")
+    if job.kind == JobKind.RENDER_PREVIEW.value:
+        raise Conflict("Make a new preview instead. This one's links have a time limit.")
     _move(job, JobStatus.PENDING)
     job.retries += 1
     job.error = None

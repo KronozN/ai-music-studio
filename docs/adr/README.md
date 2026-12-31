@@ -31,3 +31,4 @@ One file per decision. Change a decision by adding a new ADR that supersedes the
 | [0025](0025-track-audio-files.md) | Audio files for tracks | Accepted |
 | [0026](0026-removing-tracks-and-file-tags.md) | Removing tracks, and file tags as suggestions | Accepted |
 | [0027](0027-audio-checks.md) | Checking audio files with FFmpeg | Accepted |
+| [0028](0028-preview-videos.md) | Preview videos | Accepted |

@@ -11,7 +11,7 @@ from ams_core.jobs import JobKind
 from ams_db.models import Playlist, PlaylistTrack
 from sqlalchemy import func, select
 
-from ams_worker import audio_check, planner
+from ams_worker import audio_check, planner, render
 from ams_worker.context import StepContext
 from ams_worker.providers import PlannerProvider
 
@@ -46,6 +46,7 @@ def make_handlers(
     http = http or httpx.Client(timeout=30)
     return {
         (JobKind.AUDIO_CHECK, "check"): partial(audio_check.check, http=http),
+        (JobKind.RENDER_PREVIEW, "render"): partial(render.render, http=http),
         (JobKind.PIPELINE_CHECK, "prepare"): _check_prepare,
         (JobKind.PIPELINE_CHECK, "finish"): _check_finish,
         (JobKind.PLAYLIST_PLAN, "plan"): partial(planner.propose, provider=provider),

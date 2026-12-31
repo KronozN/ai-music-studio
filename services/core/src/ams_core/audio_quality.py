@@ -98,3 +98,18 @@ def assess(m: AudioMeasures) -> tuple[AudioVerdict, list[Finding]]:
     if any(f.level is FindingLevel.PROBLEM for f in found):
         return AudioVerdict.FAILED, found
     return (AudioVerdict.WARNINGS if found else AudioVerdict.PASSED), found
+
+
+# YouTube turns louder music down to about this level.
+TARGET_LUFS = -14.0
+HIGHEST_PEAK_DBTP = -1.0
+
+
+def level_gain_db(loudness_lufs: float | None, true_peak_dbtp: float | None) -> float:
+    """How much to turn a track up or down so that all tracks sound equally loud."""
+    if loudness_lufs is None:
+        return 0.0
+    gain = TARGET_LUFS - loudness_lufs
+    if true_peak_dbtp is not None:
+        gain = min(gain, HIGHEST_PEAK_DBTP - true_peak_dbtp)  # never into distortion
+    return round(gain, 1)

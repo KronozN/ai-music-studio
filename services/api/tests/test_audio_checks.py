@@ -63,6 +63,12 @@ def _finish(engine, status=JobStatus.COMPLETED, output=REPORT, error=None):
         db.commit()
 
 
+def checked_audio(client, engine, track_id, data=None, **report):
+    """Give the track an audio file whose check has finished."""
+    assert _upload(client, track_id, data).status_code == 201
+    _finish(engine, output={**REPORT, "verdict": "PASSED", "findings": [], **report})
+
+
 def test_an_upload_starts_a_check_and_its_report_can_be_read(client, engine):
     track_id = _track(client)
     audio_id = _upload(client, track_id).json()["audio"]["id"]

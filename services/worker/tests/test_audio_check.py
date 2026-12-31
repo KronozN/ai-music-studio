@@ -255,7 +255,7 @@ def test_a_slow_check_is_stopped_and_gets_no_secrets(check, monkeypatch, tmp_pat
     script.write_text(f"#!/bin/sh\nenv > {tmp_path}/env\nexec sleep 30\n")
     script.chmod(0o755)
     monkeypatch.setattr(settings, "ffmpeg_path", str(script))
-    monkeypatch.setattr(settings, "audio_check_timeout_seconds", 1)
+    monkeypatch.setattr(settings, "audio_check_timeout_seconds", 4)  # time to write env
     monkeypatch.setitem(os.environ, "LLM_API_KEY", "secret-key")
     assert "took too long" in check(b"x").error
     assert "secret-key" not in (tmp_path / "env").read_text()

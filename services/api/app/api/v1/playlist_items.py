@@ -3,9 +3,10 @@ from uuid import UUID
 
 from ams_db.models import Playlist
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import CanEdit, CanRead, CanRequestRender, RequestContext
+from app.api.deps import CanEdit, CanRead, CanRequestRender, RequestContext, get_media_storage
 from app.db import get_db
 from app.repositories import playlists as playlists_repo
 from app.repositories import render_requests as renders_repo
@@ -19,9 +20,12 @@ from app.schemas import (
     TrackRead,
 )
 from app.services import rendering as svc
+from app.services import renders
+from app.services.storage import EvidenceStorage
 
 router = APIRouter(prefix="/playlists", tags=["playlist tracks & rendering"])
 DbSession = Annotated[Session, Depends(get_db)]
+MediaStorage = Annotated[EvidenceStorage, Depends(get_media_storage)]
 
 
 def _playlist_or_404(db: Session, ctx: RequestContext, playlist_id: UUID) -> Playlist:
@@ -80,13 +84,45 @@ def render_readiness(playlist_id: UUID, db: DbSession, ctx: CanRead):
     status_code=status.HTTP_202_ACCEPTED,
 )
 def create_render_request(
-    playlist_id: UUID, payload: RenderRequestCreate, db: DbSession, ctx: CanRequestRender
+    playlist_id: UUID,
+    payload: RenderRequestCreate,
+    db: DbSession,
+    ctx: CanRequestRender,
+    storage: MediaStorage,
 ):
     playlist = _playlist_or_404(db, ctx, playlist_id)
-    return svc.create_render_request(db, playlist, payload.render_type, ctx.user)
+    return renders.create(db, playlist, payload.render_type, storage, ctx.user)
 
 
 @router.get("/{playlist_id}/render-requests", response_model=list[RenderRequestRead])
 def list_render_requests(playlist_id: UUID, db: DbSession, ctx: CanRead):
     _playlist_or_404(db, ctx, playlist_id)
     return renders_repo.list_for_playlist(db, ctx.workspace_id, playlist_id)
+
+
+@router.get(
+    "/{playlist_id}/render-requests/{request_id}/video",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The finished video.",
+            "content": {"video/mp4": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+def get_render_video(
+    playlist_id: UUID, request_id: UUID, db: DbSession, ctx: CanRead, storage: MediaStorage
+):
+    request = renders_repo.get(db, ctx.workspace_id, playlist_id, request_id)
+    content = renders.video(db, request, storage) if request else None
+    if content is None:
+        raise HTTPException(status_code=404, detail="Video not found")
+    return Response(
+        content=content,
+        media_type="video/mp4",
+        headers={
+            "Content-Disposition": 'attachment; filename="preview.mp4"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )

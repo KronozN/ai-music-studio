@@ -7,6 +7,7 @@ import re
 import struct
 import subprocess
 import threading
+from collections.abc import Callable, Collection
 from typing import BinaryIO
 
 from ams_core.audio_quality import AudioMeasures, Silence
@@ -14,14 +15,16 @@ from ams_core.audio_quality import AudioMeasures, Silence
 from ams_worker.errors import PermanentStepError, StepError
 
 # The type was read from the file's content at upload, so FFmpeg does not have to guess.
-_DEMUXERS = {"audio/mpeg": "mp3", "audio/wav": "wav", "audio/flac": "flac", "audio/mp4": "mov"}
+DEMUXERS = {"audio/mpeg": "mp3", "audio/wav": "wav", "audio/flac": "flac", "audio/mp4": "mov"}
 _COUNT_RATE = 48_000
 # Samples are counted last, after a resample, so the count is at one rate whatever the file does.
 _FILTERS = ",".join(
     (
         "silencedetect=n=-60dB:d=5",
-        "ebur128=peak=true:framelog=quiet",
         "astats=measure_perchannel=none:measure_overall=Peak_level+Flat_factor",
+        # Videos are in stereo, and mixing surround sound down can make it much louder.
+        "aformat=channel_layouts=stereo",
+        "ebur128=peak=true:framelog=quiet",
         f"aresample={_COUNT_RATE}",
         "astats=measure_perchannel=none:measure_overall=Number_of_samples",
     )
@@ -158,6 +161,58 @@ def wav_header_ms(file: BinaryIO) -> int:
     return 0
 
 
+def run(
+    command: list[str],
+    read_line: Callable[[str], None],
+    *,
+    timeout: float,
+    too_slow: str,
+    stdin: BinaryIO | None = None,
+    pass_fds: Collection[int] = (),
+) -> int:
+    """Run FFmpeg without the worker's settings, read its log, and return its exit code."""
+    try:
+        process = subprocess.Popen(
+            command,
+            stdin=stdin or subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            pass_fds=pass_fds,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C"},
+        )
+    except OSError as exc:
+        raise PermanentStepError(
+            "FFmpeg is not installed on the worker, so this cannot be done."
+        ) from exc
+
+    timed_out = threading.Event()
+
+    def stop() -> None:
+        timed_out.set()
+        process.kill()
+
+    timer = threading.Timer(timeout, stop)
+    timer.start()
+    try:
+        while line := process.stderr.readline(4096):
+            read_line(line)
+        code = process.wait()
+    finally:
+        timer.cancel()
+        if process.poll() is None:
+            process.kill()
+        process.stderr.close()
+        process.wait()
+    if timed_out.is_set():
+        raise PermanentStepError(too_slow)
+    if code < 0 or code == 255:  # 255: FFmpeg was told to stop, as when the worker restarts
+        raise StepError("FFmpeg stopped unexpectedly.")
+    return code
+
+
 def measure(
     file: BinaryIO, content_type: str, uploaded_ms: int, *, ffmpeg: str, timeout: float
 ) -> AudioMeasures:
@@ -170,48 +225,17 @@ def measure(
     file.seek(0)
     command = [
         ffmpeg, "-nostdin", "-hide_banner", "-nostats", "-loglevel", "repeat+level+info",
-        "-protocol_whitelist", "file", "-f", _DEMUXERS[content_type], "-i", "/dev/stdin",
+        "-protocol_whitelist", "file", "-f", DEMUXERS[content_type], "-i", "/dev/stdin",
         "-map", "0:a:0", "-af", _FILTERS, "-f", "null", "-",
     ]  # fmt: skip
-    try:
-        process = subprocess.Popen(
-            command,
-            stdin=file,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C"},
-        )
-    except OSError as exc:
-        raise PermanentStepError(
-            "FFmpeg is not installed on the worker, so the audio cannot be checked."
-        ) from exc
-
-    timed_out = threading.Event()
-
-    def stop() -> None:
-        timed_out.set()
-        process.kill()
-
-    timer = threading.Timer(timeout, stop)
-    timer.start()
     log = _Log()
-    try:
-        while line := process.stderr.readline(4096):
-            log.read(line)
-        code = process.wait()
-    finally:
-        timer.cancel()
-        if process.poll() is None:
-            process.kill()
-        process.stderr.close()
-        process.wait()
-    if timed_out.is_set():
-        raise PermanentStepError("Checking this audio took too long, so it was stopped.")
-    if code < 0:
-        raise StepError("FFmpeg stopped unexpectedly.")
+    code = run(
+        command,
+        log.read,
+        timeout=timeout,
+        too_slow="Checking this audio took too long, so it was stopped.",
+        stdin=file,
+    )
     if code and not log.samples and not log.bad_input:
         # Nothing points at the file, so do not blame it.
         raise PermanentStepError(

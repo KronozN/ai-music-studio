@@ -18,6 +18,7 @@ import {
   type PlaylistTrack,
   type Readiness,
   type RemovedTrack,
+  type RenderedVideo,
   type RenderRequest,
   type TrackAudio,
   type TrackCreate,
@@ -95,8 +96,26 @@ export const useAddPlaylistTrack = (id: string) =>
 export const useRemovePlaylistTrack = (id: string) =>
   usePlaylistMutation<string>(id, (trackId) => api.removePlaylistTrack(id, trackId));
 
-export const useRequestRender = (id: string) =>
-  usePlaylistMutation<"PREVIEW" | "FINAL">(id, (type) => api.requestRender(id, type));
+export function useRequestPreview(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation<RenderRequest, ApiError, void>({
+    mutationFn: () => api.requestRender(id, "PREVIEW"),
+    // On an error too: the usual cause is that the playlist or its tracks have changed.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.playlist(id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.jobs(id) }),
+      ]),
+  });
+}
+
+/** Fetches the video only when someone wants to watch: it can be 50 MB. */
+export function useLoadVideo(playlistId: string, video: RenderedVideo) {
+  return useMutation<Blob, ApiError, void>({
+    mutationFn: () => api.getRenderVideo(playlistId, video.render_request_id, video.size_bytes),
+    gcTime: 0, // the player keeps its own copy
+  });
+}
 
 /** How long to wait before asking again: soon while a worker is busy, slowly while a person
  *  decides, and never once every job is finished (ADR-0012). */

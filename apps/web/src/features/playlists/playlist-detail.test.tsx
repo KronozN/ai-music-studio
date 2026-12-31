@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.mocked(api.listTracks).mockResolvedValue([track] as never);
   vi.mocked(api.listRenders).mockResolvedValue([]);
   vi.mocked(api.listJobs).mockResolvedValue([]);
-  vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
+  vi.mocked(api.me).mockResolvedValue({ permissions: ["READ", "REQUEST_RENDER"] } as never);
   serve([]);
 });
 
@@ -89,7 +89,7 @@ describe("PlaylistDetail", () => {
     expect(await screen.findByText("1. Night Drive")).toBeInTheDocument();
     expect(await screen.findByText(/every track is rights-approved/i)).toBeInTheDocument();
     expect(api.addPlaylistTrack).toHaveBeenCalledWith("p1", "t1");
-    expect(screen.getByRole("button", { name: "Request preview render" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Make preview video" })).toBeEnabled();
   });
 
   it("drops a removed track without a reload", async () => {
@@ -126,8 +126,30 @@ describe("PlaylistDetail", () => {
       new ApiError("Playlist is not cleared for rendering.", 409, ["Licence expired."]),
     );
     const user = renderPage();
-    await user.click(await screen.findByRole("button", { name: "Request final render" }));
+    await user.click(await screen.findByRole("button", { name: "Make preview video" }));
     expect(await screen.findByText("Licence expired.")).toBeInTheDocument();
+  });
+
+  it("shows the new job at once, and does not offer a second preview while it runs", async () => {
+    serve([item], true);
+    vi.mocked(api.requestRender).mockResolvedValue({} as never);
+    const user = renderPage();
+    const button = await screen.findByRole("button", { name: "Make preview video" });
+    vi.mocked(api.listJobs).mockResolvedValue([
+      { id: "j1", kind: "RENDER_PREVIEW", status: "PENDING", steps: [], stages: [] },
+    ] as never);
+    await user.click(button);
+    expect(await screen.findByText("Waiting to start")).toBeInTheDocument();
+    expect(api.requestRender).toHaveBeenCalledWith("p1", "PREVIEW");
+    await waitFor(() => expect(button).toBeDisabled());
+  });
+
+  it("offers no preview to someone who may not request one", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
+    serve([item], true);
+    renderPage();
+    await screen.findByText(/every track is rights-approved/i);
+    expect(screen.queryByRole("button", { name: "Make preview video" })).not.toBeInTheDocument();
   });
 
   it("shows the API's message when the playlist cannot be loaded", async () => {

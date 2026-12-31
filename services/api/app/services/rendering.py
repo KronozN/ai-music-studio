@@ -1,13 +1,14 @@
 from uuid import UUID
 
-from ams_core.enums import RenderType, RightsStatus
+from ams_core.audio_quality import AudioVerdict
+from ams_core.enums import RightsStatus
 from ams_core.rights_rules import unmet_requirements
-from ams_db.models import Playlist, PlaylistTrack, RenderRequest, Track
+from ams_db.models import Playlist, PlaylistTrack, Track
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.security import AuthUser
 from app.schemas import Blocker
+from app.services import audio_checks
 from app.services.errors import Conflict
 
 
@@ -93,13 +94,25 @@ def remove_track(db: Session, workspace_id: UUID, playlist_id: UUID, track_id: U
     return True
 
 
+def _audio_problem(db: Session, track: Track) -> str | None:
+    if track.audio is None:
+        return "has no audio file."
+    report = audio_checks.report(db, track, track.audio.id)
+    if report is None:
+        return "the audio has not been checked yet. Open the track to check it."
+    if report.verdict is AudioVerdict.FAILED:
+        return "the audio check failed. Replace the audio file."
+    return None
+
+
 def render_blockers(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[Blocker]:
-    """The rights gate. An empty list means the playlist may be rendered."""
+    """The gate for rights and sound audio. An empty list means the playlist may be rendered."""
     items = list_items(db, workspace_id, playlist_id)
     if not items:
         return [Blocker(reason="Playlist has no tracks.")]
 
     blockers: list[Blocker] = []
+    recordings: dict[str, str] = {}  # each recording and the first track that has it
     for link, track in items:
         label = f"'{track.title}' (position {link.position})"
         status = track.effective_rights_status
@@ -114,7 +127,12 @@ def render_blockers(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[
             )
             continue
         # Defence in depth: an APPROVED status must still satisfy the checklist today.
-        for problem in unmet_requirements(track):
+        problems = list(unmet_requirements(track))
+        if audio_problem := _audio_problem(db, track):
+            problems.append(audio_problem)
+        elif (first := recordings.setdefault(track.audio.sha256, label)) != label:
+            problems.append(f"has the same recording as {first}. Remove one of them.")
+        for problem in problems:
             blockers.append(
                 Blocker(
                     track_id=track.id,
@@ -124,39 +142,3 @@ def render_blockers(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[
                 )
             )
     return blockers
-
-
-def create_render_request(
-    db: Session, playlist: Playlist, render_type: RenderType, actor: AuthUser
-) -> RenderRequest:
-    blockers = render_blockers(db, playlist.workspace_id, playlist.id)
-    if blockers:
-        raise Conflict("Playlist is not cleared for rendering.", [b.reason for b in blockers])
-
-    manifest = []
-    for link, track in list_items(db, playlist.workspace_id, playlist.id):
-        approvals = [a for a in track.approvals if a.decision == "APPROVED"]
-        last = approvals[-1] if approvals else None
-        manifest.append(
-            {
-                "track_id": str(track.id),
-                "title": track.title,
-                "position": link.position,
-                "approval_id": last.id if last else None,
-                "self_approved": bool(last.self_approved) if last else False,
-            }
-        )
-
-    request = RenderRequest(
-        workspace_id=playlist.workspace_id,
-        playlist_id=playlist.id,
-        render_type=render_type.value,
-        status="QUEUED",
-        manifest=manifest,
-        requested_by=actor.label,
-        requested_by_id=actor.id,
-    )
-    db.add(request)
-    db.commit()
-    db.refresh(request)
-    return request

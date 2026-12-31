@@ -6,11 +6,13 @@ import { Button } from "@/components/ui/button";
 import type { Job, JobStep } from "@/lib/api";
 import { useJobAction, type JobAction } from "@/lib/query/hooks";
 import { PlanPreview } from "./plan-preview";
+import { VideoPreview } from "./video-preview";
 
 const KIND_LABELS: Record<Job["kind"], string> = {
   AUDIO_CHECK: "Audio check",
   PIPELINE_CHECK: "Test job",
   PLAYLIST_PLAN: "Playlist plan",
+  RENDER_PREVIEW: "Preview video",
 };
 
 const STATUS: Record<Job["status"], { label: string; className: string }> = {
@@ -54,7 +56,8 @@ export function JobCard({ playlistId, job, canEdit }: JobCardProps) {
   const status = STATUS[job.status];
 
   const reviewing = job.status === "PENDING_REVIEW";
-  const failed = job.status === "FAILED";
+  // A preview is made again from the playlist, because its links have a time limit.
+  const canRetry = job.status === "FAILED" && job.kind !== "RENDER_PREVIEW";
   const cancellable = ["PENDING", "PROCESSING", "PENDING_REVIEW", "APPROVED"].includes(job.status);
 
   function run(name: JobAction) {
@@ -94,6 +97,9 @@ export function JobCard({ playlistId, job, canEdit }: JobCardProps) {
       </ol>
 
       {job.plan && <PlanPreview plan={job.plan} waiting={reviewing} />}
+      {job.render && (
+        <VideoPreview playlistId={playlistId} video={job.render} waiting={reviewing} />
+      )}
 
       {job.status === "PENDING" && (
         <p className="mt-2 text-xs text-neutral-400">
@@ -105,7 +111,7 @@ export function JobCard({ playlistId, job, canEdit }: JobCardProps) {
         <p className="mt-2 text-neutral-400">Waiting for someone with edit access to decide.</p>
       )}
 
-      {canEdit && (reviewing || failed || cancellable) && (
+      {canEdit && (reviewing || canRetry || cancellable) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {reviewing && (
             <>
@@ -127,7 +133,7 @@ export function JobCard({ playlistId, job, canEdit }: JobCardProps) {
               </Button>
             </>
           )}
-          {failed && (
+          {canRetry && (
             <Button
               type="button"
               variant="outline"

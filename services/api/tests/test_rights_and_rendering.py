@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from uuid import uuid4
 
 from ams_db.models import LicenseEvidence, MusicLicense, Track
+from test_audio_checks import checked_audio
 
 from app.services.rights import unmet_requirements
 
@@ -68,18 +69,26 @@ def submit(client, track_id):
 
 
 def decide(client, track_id, decision="APPROVED", comments=None):
+    audio = client.get(f"{P}/tracks/{track_id}").json()["audio"]
     return client.post(
         f"{P}/tracks/{track_id}/rights/decision",
-        json={"decision": decision, "comments": comments},
+        json={"decision": decision, "comments": comments, "audio_id": audio and audio["id"]},
     )
 
 
-def approved_track(client, **kwargs) -> str:
-    track_id = make_track(client, **kwargs)
+def approve_rights(client, track_id):
     complete_rights(client, track_id)
     add_evidence(client, track_id)
     assert submit(client, track_id).status_code == 200
     assert decide(client, track_id).status_code == 200
+
+
+def approved_track(client, engine=None, audio=None, **kwargs) -> str:
+    """With an engine, the track also gets an audio file that passed its check."""
+    track_id = make_track(client, **kwargs)
+    if engine is not None:
+        checked_audio(client, engine, track_id, audio)
+    approve_rights(client, track_id)
     return track_id
 
 
@@ -225,9 +234,9 @@ def test_unapproved_track_blocks_render(client):
     assert readiness["ready"] is False
 
 
-def test_approved_playlist_renders_and_records_manifest(client):
+def test_approved_playlist_renders_and_records_manifest(client, engine):
     playlist_id = make_playlist(client)
-    track_id = approved_track(client)
+    track_id = approved_track(client, engine)
     add_to_playlist(client, playlist_id, track_id)
 
     r = client.post(
@@ -241,9 +250,9 @@ def test_approved_playlist_renders_and_records_manifest(client):
     assert body["manifest"][0]["approval_id"] is not None
 
 
-def test_one_unapproved_track_blocks_an_otherwise_approved_playlist(client):
+def test_one_unapproved_track_blocks_an_otherwise_approved_playlist(client, engine):
     playlist_id = make_playlist(client)
-    add_to_playlist(client, playlist_id, approved_track(client))
+    add_to_playlist(client, playlist_id, approved_track(client, engine))
     add_to_playlist(client, playlist_id, make_track(client, title="Unreviewed"))
     r = client.post(f"{P}/playlists/{playlist_id}/render-requests", json={"render_type": "FINAL"})
     assert r.status_code == 409

@@ -34,6 +34,13 @@ def latest(db: Session, track: Track, audio_id: int) -> ProductionJob | None:
     return db.scalar(_jobs(track, audio_id).order_by(ProductionJob.created_at.desc()).limit(1))
 
 
+def report(db: Session, track: Track, audio_id: int) -> AudioReport | None:
+    """The newest result for this file, even while it is being checked again."""
+    done = _jobs(track, audio_id).where(ProductionJob.status == JobStatus.COMPLETED.value)
+    found = read(db.scalar(done.order_by(ProductionJob.created_at.desc()).limit(1)))
+    return found.report if found else None
+
+
 def read(job: ProductionJob | None) -> AudioCheckRead | None:
     if job is None:
         return None

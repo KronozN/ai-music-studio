@@ -28,6 +28,8 @@ class EvidenceStorage(Protocol):
 
     def signed_url(self, path: str, seconds: int) -> str: ...
 
+    def signed_upload_url(self, path: str) -> str: ...
+
 
 class SupabaseStorage:
     def __init__(
@@ -77,10 +79,20 @@ class SupabaseStorage:
         url = f"{self._root}/object/sign/{self._bucket}/{quote(path, safe='/')}"
         body = json.dumps({"expiresIn": seconds}).encode()
         response = self._request("POST", url, body, {"Content-Type": "application/json"})
+        return self._link(response, "signedURL", "/object/sign/")
+
+    def signed_upload_url(self, path: str) -> str:
+        """A link that lets anyone who has it write this one file. Supabase allows two hours."""
+        url = f"{self._root}/object/upload/sign/{self._bucket}/{quote(path, safe='/')}"
+        # Upsert, so that a repeated upload of the same file succeeds.
+        extra = {"Content-Type": "application/json", "x-upsert": "true"}
+        return self._link(self._request("POST", url, b"{}", extra), "url", "/object/upload/sign/")
+
+    def _link(self, response: httpx.Response, field: str, prefix: str) -> str:
         try:
-            signed = response.json()["signedURL"]
+            signed = response.json()[field]
         except (ValueError, KeyError, TypeError) as exc:
             raise StorageError("sign failed: unexpected answer") from exc
-        if not isinstance(signed, str) or not signed.startswith("/object/sign/"):
+        if not isinstance(signed, str) or not signed.startswith(prefix):
             raise StorageError("sign failed: unexpected answer")
         return self._root + signed

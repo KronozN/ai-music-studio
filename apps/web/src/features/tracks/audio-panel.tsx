@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { MAX_AUDIO_FILE_BYTES, type AudioTags, type TrackAudio, type TrackDetail } from "@/lib/api";
 import { formatSize } from "@/lib/format-size";
 import { useAddAudio, useLoadAudio, useTrackBusy } from "@/lib/query/hooks";
+import { useFileUrl } from "@/lib/use-file-url";
 import { AudioCheck } from "./audio-check";
 import { formatLength } from "./length";
 
@@ -77,30 +78,7 @@ function FileTags({ tags }: { tags: AudioTags | null | undefined }) {
 
 function Player({ trackId, audio }: { trackId: string; audio: TrackAudio }) {
   const load = useLoadAudio(trackId, audio);
-  const [url, setUrl] = useState<string | null>(null);
-  const visible = useRef(false);
-
-  // Next keeps a page's state after you leave it but runs these cleanups, so stop the music and
-  // forget the file: coming back then offers Listen again instead of a dead player.
-  useLayoutEffect(() => {
-    visible.current = true;
-    return () => {
-      visible.current = false;
-      setUrl(null);
-    };
-  }, []);
-  useEffect(() => {
-    if (url) return () => URL.revokeObjectURL(url);
-  }, [url]);
-
-  async function listen() {
-    try {
-      const blob = await load.mutateAsync();
-      if (visible.current) setUrl(URL.createObjectURL(blob));
-    } catch {
-      // The failure is shown from load.error below.
-    }
-  }
+  const { url, open } = useFileUrl(load.mutateAsync);
 
   return (
     <div className="mt-3 space-y-2 text-sm">
@@ -118,7 +96,7 @@ function Player({ trackId, audio }: { trackId: string; audio: TrackAudio }) {
           variant="outline"
           size="sm"
           disabled={load.isPending}
-          onClick={() => void listen()}
+          onClick={() => void open()}
         >
           {load.isPending ? "Loading…" : "Listen"}
         </Button>
