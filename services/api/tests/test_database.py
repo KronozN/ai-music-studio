@@ -1,8 +1,8 @@
 import pytest
+from ams_db.base import Base
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import DBAPIError
 
-from app.db import Base
 from app.tools.migrate import migrate
 
 API = "/api/v1"

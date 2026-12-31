@@ -4,8 +4,8 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db import Base
-from app.models.common import utc_now
+from ams_db.base import Base
+from ams_db.models.common import utc_now
 
 
 class Workspace(Base):

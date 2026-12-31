@@ -2,13 +2,13 @@ import hashlib
 
 import pytest
 from ams_core.evidence_files import MAX_BYTES
+from ams_db.models.track import LicenseEvidence
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_evidence_storage
 from app.core.config import settings
 from app.main import app
-from app.models.track import LicenseEvidence
 from app.services.storage import StorageError
 
 READ_ONLY_ROLE = "VIEWER"  # can read, cannot edit: adjust to your role names

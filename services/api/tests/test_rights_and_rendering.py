@@ -1,7 +1,8 @@
 from datetime import date, timedelta
 from uuid import uuid4
 
-from app.models import LicenseEvidence, MusicLicense, Track
+from ams_db.models import LicenseEvidence, MusicLicense, Track
+
 from app.services.rights import unmet_requirements
 
 P = "/api/v1"

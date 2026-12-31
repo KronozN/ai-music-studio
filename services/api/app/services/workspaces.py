@@ -1,12 +1,12 @@
 from uuid import UUID
 
 from ams_core.enums import WorkspaceRole
+from ams_db.models import Workspace, WorkspaceMember
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
-from app.models import Workspace, WorkspaceMember
 
 PERSONAL_WORKSPACE_NAME = "Personal workspace"
 

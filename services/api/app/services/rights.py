@@ -5,10 +5,10 @@ from ams_core.enums import EvidenceKind, RightsStatus
 from ams_core.evidence_files import CheckedFile, storage_path
 from ams_core.licences import EvidenceCoverage, LicenceScope
 from ams_core.rights_rules import unmet_requirements
+from ams_db.models import Approval, LicenseEvidence, MusicLicense, RightsEvent, Track
 from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
-from app.models import Approval, LicenseEvidence, MusicLicense, RightsEvent, Track
 from app.schemas import EvidenceCreate, LicenceUpdate, TrackCreate
 from app.services import workspaces
 from app.services.errors import Conflict, PermissionDenied, Unavailable

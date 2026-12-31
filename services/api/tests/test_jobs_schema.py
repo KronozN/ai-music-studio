@@ -4,12 +4,11 @@ import uuid
 
 import pytest
 from ams_core.jobs import FINISHED, JobKind, JobStatus, StageStatus
+from ams_db.models import JobStage, ProductionJob
+from ams_db.models.common import utc_now
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-
-from app.models import JobStage, ProductionJob
-from app.models.common import utc_now
 
 PLAYLIST = {"name": "Night Drive", "genres": ["lofi"], "target_duration_minutes": 30}
 

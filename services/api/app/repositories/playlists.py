@@ -1,9 +1,9 @@
 from uuid import UUID
 
+from ams_db.models import Playlist
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Playlist
 from app.schemas import PlaylistCreate
 
 

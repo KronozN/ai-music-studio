@@ -24,3 +24,4 @@ One file per decision. Change a decision by adding a new ADR that supersedes the
 | [0018](0018-frontend-data-layer.md) | Frontend data layer | Accepted |
 | [0019](0019-scoped-music-licences.md) | Scoped music licences, approvals and revoke | Accepted |
 | [0020](0020-production-jobs-and-agent-limits.md) | Production jobs, stages and limits on agents | Proposed |
+| [0021](0021-shared-database-models.md) | Shared ams_db package for the database models | Proposed |

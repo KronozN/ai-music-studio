@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "ams-core",
+    "ams-db",
     "api",
 ]
 
@@ -16,6 +17,21 @@ members = [
 name = "ams-core"
 version = "0.1.0"
 source = { editable = "services/core" }
+
+[[package]]
+name = "ams-db"
+version = "0.1.0"
+source = { editable = "services/db" }
+dependencies = [
+    { name = "ams-core" },
+    { name = "sqlalchemy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ams-core", editable = "services/core" },
+    { name = "sqlalchemy", specifier = ">=2.1.9" },
+]
 
 [[package]]
 name = "annotated-doc"
@@ -54,6 +70,7 @@ version = "0.1.0"
 source = { virtual = "services/api" }
 dependencies = [
     { name = "ams-core" },
+    { name = "ams-db" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "psycopg", extra = ["binary"] },
@@ -75,6 +92,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "ams-core", editable = "services/core" },
+    { name = "ams-db", editable = "services/db" },
     { name = "fastapi", specifier = ">=0.165.0" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
