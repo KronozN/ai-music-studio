@@ -2,11 +2,13 @@ import hashlib
 
 import pytest
 from ams_core.evidence_files import MAX_BYTES
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_evidence_storage
 from app.core.config import settings
 from app.main import app
+from app.models.track import LicenseEvidence
 from app.services.storage import StorageError
 
 READ_ONLY_ROLE = "VIEWER"  # can read, cannot edit: adjust to your role names
@@ -130,6 +132,47 @@ def test_cleanup_still_runs_when_the_rollback_itself_fails(client, track_id, sto
     assert "db boom" in str(exc_info.value)
     assert "rollback failed" not in str(exc_info.value).lower()
     assert not storage.objects
+
+
+@pytest.mark.parametrize("rollback_fails", [False, True])
+def test_a_lost_commit_reply_never_deletes_a_saved_file(
+    client, track_id, storage, monkeypatch, rollback_fails
+):
+    """The database can commit and then lose the connection before replying. The row
+    exists, so its file must be kept, whether or not the rollback also fails."""
+    real_commit = Session.commit
+
+    def commit_then_lose_the_reply(self):
+        real_commit(self)
+        if storage.objects:  # only the commit that follows the upload
+            raise RuntimeError("connection lost")
+
+    def failing_rollback(self):
+        raise RuntimeError("rollback failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Session, "commit", commit_then_lose_the_reply)
+        if rollback_fails:
+            patch.setattr(Session, "rollback", failing_rollback)
+        with pytest.raises(RuntimeError, match="connection lost"):
+            _upload(client, track_id)
+
+    assert storage.deleted == []
+    [item] = client.get(f"/api/v1/tracks/{track_id}").json()["evidence"]
+    assert client.get(_file_url(track_id, item["id"])).content == PDF
+
+
+def test_a_rejected_insert_removes_the_stored_file(client, track_id, storage, monkeypatch):
+    """A row the database refuses fails before the commit, so removing the file is safe."""
+    monkeypatch.setattr("app.services.rights.LicenseEvidence", _evidence_without_a_description)
+    with pytest.raises(IntegrityError):
+        _upload(client, track_id)
+    assert storage.objects == {}
+    assert len(storage.deleted) == 1
+
+
+def _evidence_without_a_description(**fields):
+    return LicenseEvidence(**{**fields, "description": None})
 
 
 def test_a_storage_failure_stores_nothing_and_reports_503(client, track_id, storage):
