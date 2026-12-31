@@ -53,6 +53,11 @@ def test_a_job_is_saved_as_pending_and_listed(client, playlist_id):
     assert created.status_code == 202, created.text
     job = created.json()
     assert (job["status"], job["stages"], job["finished_at"]) == ("PENDING", [], None)
+    assert [(s["name"], s["gate"], s["status"]) for s in job["steps"]] == [
+        ("prepare", False, "NOT_STARTED"),
+        ("review", True, "NOT_STARTED"),
+        ("finish", False, "NOT_STARTED"),
+    ]
     assert client.get(f"{API}/jobs/{job['id']}").json() == job
     assert [j["id"] for j in client.get(f"{API}/playlists/{playlist_id}/jobs").json()] == [
         job["id"]
@@ -112,11 +117,15 @@ def test_a_decision_is_recorded_with_the_person_who_made_it(client, engine, job_
             )
         )
     advance(job_id, "PENDING_REVIEW")
+    waiting = client.get(f"{API}/jobs/{job_id}").json()["steps"]
+    assert [s["status"] for s in waiting] == ["COMPLETED", "WAITING", "NOT_STARTED"]
 
     decided = client.post(f"{API}/jobs/{job_id}/decision", json={"decision": "APPROVED"})
     assert decided.status_code == 200, decided.text
     assert decided.json()["status"] == "APPROVED"
     assert [s["stage"] for s in decided.json()["stages"]] == ["prepare", "review"]
+    steps = [s["status"] for s in decided.json()["steps"]]
+    assert steps == ["COMPLETED", "APPROVED", "NOT_STARTED"]
     with engine.connect() as conn:
         output = conn.execute(
             text("select output from job_stages where stage = 'review'")

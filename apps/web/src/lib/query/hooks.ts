@@ -5,11 +5,17 @@ import {
   type Evidence,
   type EvidenceCreate,
   type EvidenceFileUpload,
+  type Job,
+  type JobCreate,
+  type JobDecision,
   type LicenceScope,
   type LicenceUpdate,
   type Me,
   type Playlist,
   type PlaylistCreate,
+  type PlaylistTrack,
+  type Readiness,
+  type RenderRequest,
   type TrackCreate,
   type TrackDetail,
   type TrackSummary,
@@ -32,6 +38,115 @@ export function useCreatePlaylist() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.playlists }),
   });
 }
+
+export function usePlaylist(id: string) {
+  return useQuery<Playlist, ApiError>({
+    queryKey: queryKeys.playlist(id),
+    queryFn: () => api.getPlaylist(id),
+  });
+}
+
+// The next three depend on rights that change on other pages, so opening the page always refreshes
+// them.
+export function usePlaylistTracks(id: string) {
+  return useQuery<PlaylistTrack[], ApiError>({
+    queryKey: queryKeys.playlistTracks(id),
+    queryFn: () => api.listPlaylistTracks(id),
+    staleTime: 0,
+  });
+}
+
+export function useReadiness(id: string) {
+  return useQuery<Readiness, ApiError>({
+    queryKey: queryKeys.readiness(id),
+    queryFn: () => api.getReadiness(id),
+    staleTime: 0,
+  });
+}
+
+export function useRenders(id: string) {
+  return useQuery<RenderRequest[], ApiError>({
+    queryKey: queryKeys.renders(id),
+    queryFn: () => api.listRenders(id),
+    staleTime: 0,
+  });
+}
+
+/** Any change to a playlist can affect its tracks, readiness and renders, so refresh them all. */
+function usePlaylistMutation<TVariables>(
+  id: string,
+  mutationFn: (variables: TVariables) => Promise<unknown>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<unknown, ApiError, TVariables>({
+    mutationFn,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.playlist(id) }),
+  });
+}
+
+export const useAddPlaylistTrack = (id: string) =>
+  usePlaylistMutation<string>(id, (trackId) => api.addPlaylistTrack(id, trackId));
+
+export const useRemovePlaylistTrack = (id: string) =>
+  usePlaylistMutation<string>(id, (trackId) => api.removePlaylistTrack(id, trackId));
+
+export const useRequestRender = (id: string) =>
+  usePlaylistMutation<"PREVIEW" | "FINAL">(id, (type) => api.requestRender(id, type));
+
+/** How long to wait before asking again: soon while a worker is busy, slowly while a person
+ *  decides, and never once every job is finished (ADR-0012). */
+export function jobsPollInterval(jobs: Job[] | undefined): number | false {
+  const has = (...statuses: Job["status"][]) => jobs?.some((j) => statuses.includes(j.status));
+  if (has("PENDING", "PROCESSING", "APPROVED")) return 2_000;
+  if (has("PENDING_REVIEW")) return 15_000;
+  return false;
+}
+
+export function useJobs(playlistId: string) {
+  return useQuery<Job[], ApiError>({
+    queryKey: queryKeys.jobs(playlistId),
+    queryFn: () => api.listJobs(playlistId),
+    staleTime: 0,
+    refetchInterval: (query) => jobsPollInterval(query.state.data),
+  });
+}
+
+function useJobMutation<TVariables>(
+  playlistId: string,
+  mutationFn: (variables: TVariables) => Promise<Job>,
+) {
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.jobs(playlistId);
+  return useMutation<Job, ApiError, TVariables>({
+    mutationFn,
+    onSuccess: async (job) => {
+      // An older poll still in flight must not overwrite this newer result.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<Job[]>(queryKey, (jobs = []) =>
+        jobs.some((j) => j.id === job.id)
+          ? jobs.map((j) => (j.id === job.id ? job : j))
+          : [job, ...jobs],
+      );
+    },
+    // The usual cause is that the job has moved on, so show where it is now.
+    onError: () => queryClient.invalidateQueries({ queryKey }),
+  });
+}
+
+export const useCreateJob = (playlistId: string) =>
+  useJobMutation<{ payload: JobCreate; idempotencyKey: string }>(
+    playlistId,
+    ({ payload, idempotencyKey }) => api.createJob(playlistId, payload, idempotencyKey),
+  );
+
+export type JobAction = JobDecision | "CANCEL" | "RETRY";
+
+export const useJobAction = (playlistId: string, jobId: string) =>
+  useJobMutation<JobAction>(playlistId, (action) => {
+    if (action === "CANCEL") return api.cancelJob(jobId);
+    if (action === "RETRY") return api.retryJob(jobId);
+    return api.decideJob(jobId, action);
+  });
 
 export function useApiHealth() {
   return useQuery<{ status: string }, ApiError>({

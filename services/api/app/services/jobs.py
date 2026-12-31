@@ -3,7 +3,14 @@ here talks to the queue."""
 
 from uuid import UUID
 
-from ams_core.jobs import InvalidTransition, JobStatus, StageStatus, is_runnable_kind, next_step
+from ams_core.jobs import (
+    PIPELINES,
+    InvalidTransition,
+    JobStatus,
+    StageStatus,
+    is_runnable_kind,
+    next_step,
+)
 from ams_db.jobs import completed_steps, lock_job, move
 from ams_db.models import JobStage, Playlist, ProductionJob
 from ams_db.models.common import utc_now
@@ -12,8 +19,46 @@ from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
 from app.repositories import jobs as repo
-from app.schemas import JobCreate
+from app.schemas import JobCreate, JobDetail, JobStageRead, JobStepRead
 from app.services.errors import Conflict
+
+
+def _step_status(job: ProductionJob, gate: bool, last: JobStage | None) -> str:
+    if last is None:
+        waiting = gate and job.status == JobStatus.PENDING_REVIEW.value
+        return "WAITING" if waiting else "NOT_STARTED"
+    if gate:
+        return (last.output or {}).get("decision", last.status)
+    return last.status
+
+
+def detail(job: ProductionJob) -> JobDetail:
+    """The job as the web app shows it. The pipeline comes from ams_core, never from the client."""
+    steps = []
+    for step in PIPELINES.get(job.kind, ()):
+        rows = [s for s in job.stages if s.stage == step.name]
+        steps.append(
+            JobStepRead(
+                name=step.name,
+                gate=step.gate,
+                status=_step_status(job, step.gate, rows[-1] if rows else None),
+                attempts=len(rows),
+            )
+        )
+    return JobDetail(
+        id=job.id,
+        playlist_id=job.playlist_id,
+        kind=job.kind,
+        status=job.status,
+        cost_cap_aud=job.cost_cap_aud,
+        error=job.error,
+        requested_by=job.requested_by,
+        created_at=job.created_at,
+        updated_at=job.updated_at,
+        finished_at=job.finished_at,
+        steps=steps,
+        stages=[JobStageRead.model_validate(s) for s in job.stages],
+    )
 
 
 def _same_request(job: ProductionJob, playlist_id: UUID, data: JobCreate) -> ProductionJob:

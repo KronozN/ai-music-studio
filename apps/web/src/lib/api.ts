@@ -42,6 +42,10 @@ export type Blocker = Schemas["Blocker"];
 export type Readiness = Schemas["RenderReadiness"];
 export type RenderRequest = Schemas["RenderRequestRead"];
 export type Me = Schemas["MeResponse"];
+export type Job = Schemas["JobDetail"];
+export type JobStep = Schemas["JobStepRead"];
+export type JobCreate = Schemas["JobCreate"];
+export type JobDecision = Schemas["JobDecision"]["decision"];
 
 // OpenAPI describes the file as a string, so only that field (and a required link) is replaced.
 export type EvidenceFileUpload = Omit<
@@ -216,4 +220,15 @@ export const api = {
   requestRender: (id: string, renderType: "PREVIEW" | "FINAL") =>
     request<RenderRequest>(`/playlists/${id}/render-requests`, json("POST", { render_type: renderType })),
   listRenders: (id: string) => request<RenderRequest[]>(`/playlists/${id}/render-requests`),
+
+  listJobs: (playlistId: string) => request<Job[]>(`/playlists/${playlistId}/jobs`),
+  createJob: (playlistId: string, payload: JobCreate, idempotencyKey: string) =>
+    request<Job>(`/playlists/${playlistId}/jobs`, {
+      ...json("POST", payload),
+      headers: { "Idempotency-Key": idempotencyKey },
+    }),
+  decideJob: (id: string, decision: JobDecision) =>
+    request<Job>(`/jobs/${id}/decision`, json("POST", { decision })),
+  cancelJob: (id: string) => request<Job>(`/jobs/${id}/cancel`, json("POST")),
+  retryJob: (id: string) => request<Job>(`/jobs/${id}/retry`, json("POST")),
 };

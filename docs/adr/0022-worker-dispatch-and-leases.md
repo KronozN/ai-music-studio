@@ -1,6 +1,6 @@
 # ADR-0022: Worker dispatch from Postgres, with stage leases
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-31
 
 ## Context

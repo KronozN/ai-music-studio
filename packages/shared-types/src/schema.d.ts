@@ -575,6 +575,8 @@ export interface components {
             /** Stages */
             stages: components["schemas"]["JobStageRead"][];
             status: components["schemas"]["JobStatus"];
+            /** Steps */
+            steps: components["schemas"]["JobStepRead"][];
             /**
              * Updated At
              * Format: date-time
@@ -586,39 +588,6 @@ export interface components {
          * @enum {string}
          */
         JobKind: "PLAYLIST_PLAN" | "PIPELINE_CHECK";
-        /** JobRead */
-        JobRead: {
-            /** Cost Cap Aud */
-            cost_cap_aud: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Error */
-            error: string | null;
-            /** Finished At */
-            finished_at: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            kind: components["schemas"]["JobKind"];
-            /**
-             * Playlist Id
-             * Format: uuid
-             */
-            playlist_id: string;
-            /** Requested By */
-            requested_by: string;
-            status: components["schemas"]["JobStatus"];
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-        };
         /** JobStageRead */
         JobStageRead: {
             /** Attempt */
@@ -642,6 +611,23 @@ export interface components {
          * @enum {string}
          */
         JobStatus: "PENDING" | "PROCESSING" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "COMPLETED" | "FAILED" | "CANCELLED";
+        /**
+         * JobStepRead
+         * @description One step of the job's pipeline, including steps that have not started.
+         */
+        JobStepRead: {
+            /** Attempts */
+            attempts: number;
+            /** Gate */
+            gate: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NOT_STARTED" | "WAITING" | "PROCESSING" | "COMPLETED" | "APPROVED" | "REJECTED" | "FAILED" | "CANCELLED";
+        };
         /** LicenceRead */
         LicenceRead: {
             /** Acquired On */
@@ -1330,7 +1316,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JobRead"][];
+                    "application/json": components["schemas"]["JobDetail"][];
                 };
             };
             /** @description Validation Error */

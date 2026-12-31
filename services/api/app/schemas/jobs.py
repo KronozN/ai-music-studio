@@ -29,7 +29,25 @@ class JobStageRead(BaseModel):
     finished_at: UtcDatetime | None
 
 
-class JobRead(BaseModel):
+class JobStepRead(BaseModel):
+    """One step of the job's pipeline, including steps that have not started."""
+
+    name: str
+    gate: bool  # a pause where a person decides
+    status: Literal[
+        "NOT_STARTED",
+        "WAITING",
+        "PROCESSING",
+        "COMPLETED",
+        "APPROVED",
+        "REJECTED",
+        "FAILED",
+        "CANCELLED",
+    ]
+    attempts: int
+
+
+class JobDetail(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
@@ -42,7 +60,5 @@ class JobRead(BaseModel):
     created_at: UtcDatetime
     updated_at: UtcDatetime
     finished_at: UtcDatetime | None
-
-
-class JobDetail(JobRead):
+    steps: list[JobStepRead]
     stages: list[JobStageRead]

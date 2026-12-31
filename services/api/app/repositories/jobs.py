@@ -23,6 +23,7 @@ def get_by_key(db: Session, workspace_id: UUID, idempotency_key: str) -> Product
 
 
 def list_for_playlist(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[ProductionJob]:
+    """The newest jobs. The web app polls this, so it stays small."""
     return list(
         db.scalars(
             select(ProductionJob)
@@ -31,5 +32,6 @@ def list_for_playlist(db: Session, workspace_id: UUID, playlist_id: UUID) -> lis
                 ProductionJob.playlist_id == playlist_id,
             )
             .order_by(ProductionJob.created_at.desc())
+            .limit(20)
         )
     )
