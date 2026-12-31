@@ -8,12 +8,15 @@ from typing import Protocol
 from ams_core.enums import RightsStatus
 from ams_core.planning import MAX_PLAN_TRACKS, Brief, PlanTrack
 
+from ams_worker.errors import AgentReply
+
 
 @dataclass(frozen=True)
 class Draft:
     track_ids: list[str]
     summary: str
-    cost_aud: Decimal
+    cost_aud: Decimal | None  # None if the provider did not say
+    reply: AgentReply | None = None
 
 
 class PlannerProvider(Protocol):
@@ -23,7 +26,9 @@ class PlannerProvider(Protocol):
         """The most that draft() could cost for this input."""
         ...
 
-    def draft(self, brief: Brief, library: Sequence[PlanTrack]) -> Draft: ...
+    def draft(self, brief: Brief, library: Sequence[PlanTrack]) -> Draft:
+        """Raise StepError with the cost, if it is known, when there is no usable plan."""
+        ...
 
 
 class FakePlanner:
@@ -50,6 +55,3 @@ class FakePlanner:
             summary="Approved tracks first, then by title, until the target length is reached.",
             cost_aud=Decimal(0),
         )
-
-
-PROVIDERS: dict[str, type[PlannerProvider]] = {"fake": FakePlanner}

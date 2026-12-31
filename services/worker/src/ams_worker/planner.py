@@ -78,8 +78,12 @@ def propose(ctx: StepContext, provider: PlannerProvider) -> dict:
     # No transaction stays open during the provider's call: it can take minutes.
     highest = provider.highest_cost_aud(brief, library)
     reserve(ctx, highest)
-    draft = provider.draft(brief, library)
-    settle(ctx, highest, draft.cost_aud)
+    try:
+        draft = provider.draft(brief, library)
+    except StepError as exc:
+        settle(ctx, highest, exc.cost_aud, exc.reply)
+        raise
+    settle(ctx, highest, draft.cost_aud, draft.reply)
 
     if problem := plan_problem(draft.track_ids, library):
         raise StepError(problem)

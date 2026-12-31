@@ -1,6 +1,7 @@
+from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,7 +10,12 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://localhost:6379/0"
 
     # Who writes playlist plans. "fake" uses no AI and costs nothing (ADR-0023).
-    llm_provider: Literal["fake"] = "fake"
+    llm_provider: Literal["fake", "huggingface"] = "fake"
+    # A Hugging Face token that may only "Make calls to Inference Providers" (ADR-0024).
+    llm_api_key: SecretStr | None = None
+    llm_host: Literal["parasail"] = "parasail"
+    # Set higher than the real rate, so that spending caps are never passed.
+    usd_to_aud: Decimal = Field(default=Decimal("1.70"), gt=0)
 
     # Automatic retries of a failing step, after its first attempt.
     job_max_retries: int = Field(default=3, ge=0)

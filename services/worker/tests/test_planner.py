@@ -3,9 +3,10 @@ from decimal import Decimal
 
 import pytest
 from ams_core.enums import SourceType
-from ams_db.models import Playlist, PlaylistTrack, ProductionJob, Track, Workspace
-from sqlalchemy import select
+from ams_db.models import AgentRun, Playlist, PlaylistTrack, ProductionJob, Track, Workspace
+from sqlalchemy import select, text
 
+from ams_worker.errors import AgentReply, StepError
 from ams_worker.handlers import make_handlers
 from ams_worker.providers import Draft, FakePlanner
 from ams_worker.runner import Runner
@@ -18,6 +19,7 @@ class Stub:
 
     def __init__(self, *answers, highest="0", real="0"):
         self.answers, self.highest, self.real, self.calls = list(answers), highest, real, 0
+        self.reply = None
 
     def highest_cost_aud(self, brief, library):
         return Decimal(self.highest)
@@ -27,7 +29,9 @@ class Stub:
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
-        return Draft([str(i) for i in answer], "Because.", Decimal(self.real))
+        return Draft(
+            [str(i) for i in answer], "Because.", self.real and Decimal(self.real), self.reply
+        )
 
 
 @pytest.fixture
@@ -271,3 +275,51 @@ def test_an_unmeasured_track_in_the_playlist_stops_the_plan(world, run, load):
     job = load(job_id)
     assert (job.status, len(job.stages)) == ("FAILED", 1)
     assert "Add a length" in job.error
+
+
+def test_every_reply_is_kept_even_a_useless_one(world, run, load, sessions):
+    reply = AgentReply("qwen", [{"role": "user", "content": "Plan"}], "Sorry\x00", 10, 20)
+    provider = Stub(
+        StepError("The AI's plan was cut off.", cost_aud=Decimal("0.05"), reply=reply),
+        highest="0.20",
+    )
+    job_id = world.job()
+    run(job_id, provider, max_retries=1)
+    job = load(job_id)
+    assert (_cost(job), job.stages[0].error) == ([Decimal("0.05")], "The AI's plan was cut off.")
+    with sessions() as db:
+        (kept,) = db.scalars(select(AgentRun))
+    assert (kept.job_id, kept.stage, kept.attempt) == (job_id, "plan", 1)
+    assert (kept.answer, kept.output_tokens, kept.cost_aud) == ("Sorry", 20, Decimal("0.05"))
+
+
+def test_a_cost_the_provider_did_not_report_counts_in_full(world, run, load):
+    provider = Stub([world.ids["Beta"]], highest="0.20")
+    provider.real = None
+    job_id = world.job()
+    run(job_id, provider)
+    assert _cost(load(job_id)) == [Decimal("0.20")]
+
+
+def test_a_paid_plan_survives_when_its_record_cannot_be_saved(world, run, load):
+    provider = Stub([world.ids["Beta"]], highest="0.20", real="0.05")
+    provider.reply = AgentReply("too long for its column" * 20, [], "ok", 10, 20)
+    job_id = world.job()
+    run(job_id, provider, max_retries=3)
+    job = load(job_id)
+    assert (job.status, provider.calls, _cost(job)) == ("PENDING_REVIEW", 1, [Decimal("0.05")])
+
+
+def test_nothing_is_bought_before_the_database_is_migrated(world, run, load, engine):
+    provider = Stub([world.ids["Beta"]], highest="0.20")
+    job_id = world.job()
+    with engine.begin() as conn:
+        conn.execute(text("alter table agent_runs rename to agent_runs_hidden"))
+    try:
+        run(job_id, provider, max_retries=3)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text("alter table agent_runs_hidden rename to agent_runs"))
+    job = load(job_id)
+    assert (job.status, provider.calls, _cost(job)) == ("FAILED", 0, [Decimal(0)])
+    assert "pnpm db:migrate" in job.error
