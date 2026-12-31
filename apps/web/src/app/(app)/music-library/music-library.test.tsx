@@ -46,8 +46,8 @@ describe("MusicLibraryPage", () => {
     renderPage();
 
     expect(await screen.findByText("Night Drive")).toBeInTheDocument();
-    expect(screen.getByText("AI GENERATED · Acme")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Rights" })).toHaveAttribute(
+    expect(screen.getByText("AI GENERATED · Acme · no audio")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Audio and rights" })).toHaveAttribute(
       "href",
       "/rights-management/t1",
     );

@@ -15,7 +15,7 @@ export function TrackLength({ track, canEdit }: { track: LengthTrack; canEdit: b
   const [editing, setEditing] = useState(false);
   const known = track.duration_seconds ?? null;
 
-  if (known !== null && !editing) {
+  if (known !== null && !(editing && canEdit)) {
     return (
       <span className="flex items-center gap-2 text-xs text-neutral-400">
         {formatLength(known)}

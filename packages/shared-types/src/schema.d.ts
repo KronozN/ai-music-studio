@@ -282,6 +282,40 @@ export interface paths {
         patch: operations["update_track_api_v1_tracks__track_id__patch"];
         trace?: never;
     };
+    "/api/v1/tracks/{track_id}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Audio */
+        post: operations["add_audio_api_v1_tracks__track_id__audio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tracks/{track_id}/audio/{audio_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Audio */
+        get: operations["get_audio_api_v1_tracks__track_id__audio__audio_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tracks/{track_id}/evidence": {
         parameters: {
             query?: never;
@@ -426,6 +460,32 @@ export interface components {
             /** Self Approved */
             self_approved: boolean;
         };
+        /** AudioRead */
+        AudioRead: {
+            /** Added By */
+            added_by: string;
+            /** Channels */
+            channels: number;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Duration Ms */
+            duration_ms: number;
+            /** File Name */
+            file_name: string;
+            /** Id */
+            id: number;
+            /** Sample Rate */
+            sample_rate: number;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** Blocker */
         Blocker: {
             /** Position */
@@ -436,6 +496,11 @@ export interface components {
             title?: string | null;
             /** Track Id */
             track_id?: string | null;
+        };
+        /** Body_add_audio_api_v1_tracks__track_id__audio_post */
+        Body_add_audio_api_v1_tracks__track_id__audio_post: {
+            /** File */
+            file: string;
         };
         /** Body_add_evidence_file_api_v1_tracks__track_id__evidence_files_post */
         Body_add_evidence_file_api_v1_tracks__track_id__evidence_files_post: {
@@ -450,6 +515,8 @@ export interface components {
         };
         /** DecisionRequest */
         DecisionRequest: {
+            /** Audio Id */
+            audio_id?: number | null;
             /** Comments */
             comments?: string | null;
             /**
@@ -932,6 +999,7 @@ export interface components {
             approvals: components["schemas"]["ApprovalRead"][];
             /** Artist Or Provider */
             artist_or_provider: string | null;
+            audio: components["schemas"]["AudioRead"] | null;
             /**
              * Created At
              * Format: date-time
@@ -945,6 +1013,8 @@ export interface components {
             events: components["schemas"]["EventRead"][];
             /** Evidence */
             evidence: components["schemas"]["EvidenceRead"][];
+            /** Has Audio */
+            has_audio: boolean;
             /**
              * Id
              * Format: uuid
@@ -977,6 +1047,8 @@ export interface components {
             duration_seconds: number | null;
             /** Effective Rights Status */
             effective_rights_status: string;
+            /** Has Audio */
+            has_audio: boolean;
             /**
              * Id
              * Format: uuid
@@ -1759,6 +1831,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_audio_api_v1_tracks__track_id__audio_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_audio_api_v1_tracks__track_id__audio_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audio_api_v1_tracks__track_id__audio__audio_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                track_id: string;
+                audio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One of the track's audio files, current or replaced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/*": string;
                 };
             };
             /** @description Validation Error */

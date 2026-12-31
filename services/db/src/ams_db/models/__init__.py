@@ -4,6 +4,7 @@ from ams_db.models.render import RenderRequest
 from ams_db.models.track import (
     Approval,
     LicenseEvidence,
+    MediaAsset,
     MusicLicense,
     RightsEvent,
     Track,
@@ -15,6 +16,7 @@ __all__ = [
     "Approval",
     "JobStage",
     "LicenseEvidence",
+    "MediaAsset",
     "MusicLicense",
     "Playlist",
     "PlaylistTrack",

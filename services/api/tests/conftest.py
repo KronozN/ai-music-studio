@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
-from app.api.deps import get_evidence_storage
+from app.api.deps import get_evidence_storage, get_media_storage
 from app.core.security import TokenVerifier, get_token_verifier
 from app.db import get_db
 from app.main import app
@@ -191,9 +191,16 @@ def storage():
     return MemoryStorage()
 
 
+@pytest.fixture
+def media():
+    return MemoryStorage()
+
+
 @pytest.fixture(autouse=True)
-def _test_storage(storage):
+def _test_storage(storage, media):
     """Route every request to the in-memory store; never touch real Supabase."""
     app.dependency_overrides[get_evidence_storage] = lambda: storage
+    app.dependency_overrides[get_media_storage] = lambda: media
     yield
     app.dependency_overrides.pop(get_evidence_storage, None)
+    app.dependency_overrides.pop(get_media_storage, None)

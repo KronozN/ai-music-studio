@@ -37,7 +37,7 @@ function renderPanel({
   });
   render(
     <QueryClientProvider client={client}>
-      <ReviewPanel
+      <ReviewPanel audioId={7}
         trackId="t1"
         status={status}
         blockers={blockers}
@@ -87,8 +87,7 @@ describe("ReviewPanel", () => {
     expect(api.decideRights).toHaveBeenCalledWith(
       "t1",
       "REJECTED",
-      "Terms capture is unreadable",
-    );
+      "Terms capture is unreadable", 7);
   });
 
   it("shows no decision controls to someone who cannot review", () => {

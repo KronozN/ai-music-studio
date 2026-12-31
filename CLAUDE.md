@@ -70,6 +70,7 @@ Track rights status: `PENDING → PENDING_REVIEW → APPROVED | REJECTED` (`app/
 - Submitting and approving both require `unmet_requirements()` to be empty; if not, `Conflict` returns 409 with a `blockers` list.
 - Editing rights on an APPROVED track sends it back to PENDING_REVIEW; editing a REJECTED track reopens it as PENDING. Identical saves are no-ops.
 - Four-eyes: the submitter cannot approve their own submission when the workspace has more than one member. In a solo workspace it is allowed but recorded as `self_approved`.
+- New audio on a track counts as an edit, because rights are approved for one recording (ADR-0025). Audio files are append-only `media_assets` rows; the newest is current.
 - Job and rights status vocabularies are deliberately separate (ADR-0002).
 
 Service-layer errors (`app/services/errors.py`): raise `Conflict` (409, with blockers) or `PermissionDenied` (403); `main.py` maps them to responses.

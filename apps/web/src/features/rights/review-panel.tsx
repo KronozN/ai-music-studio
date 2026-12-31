@@ -25,13 +25,22 @@ type RevokeValues = z.infer<typeof revokeSchema>;
 interface ReviewPanelProps {
   trackId: string;
   status: string;
+  /** The audio on the reviewer's screen. The API refuses a decision about any other. */
+  audioId: number | null;
   /** Unmet requirements from the server; submitting is blocked while any remain. */
   blockers: string[];
   canSubmit: boolean;
   canReview: boolean;
 }
 
-export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }: ReviewPanelProps) {
+export function ReviewPanel({
+  trackId,
+  status,
+  audioId,
+  blockers,
+  canSubmit,
+  canReview,
+}: ReviewPanelProps) {
   const submit = useSubmitRights(trackId);
   const decide = useDecideRights(trackId);
   const revoke = useRevokeRights(trackId);
@@ -71,7 +80,7 @@ export function ReviewPanel({ trackId, status, blockers, canSubmit, canReview }:
     }
     decisionForm.clearErrors();
     void guarded(async () => {
-      await decide.mutateAsync({ decision, comments: comment || null });
+      await decide.mutateAsync({ decision, comments: comment || null, audioId });
       decisionForm.reset();
     });
   }

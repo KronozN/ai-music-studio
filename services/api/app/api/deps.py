@@ -103,20 +103,26 @@ def require_permission(permission: Permission):
 
 
 @lru_cache
-def _supabase_storage() -> SupabaseStorage:
+def _supabase_storage(bucket: str) -> SupabaseStorage:
     return SupabaseStorage(
-        settings.supabase_url or "",
-        settings.supabase_service_role_key or "",
-        settings.evidence_bucket,
+        settings.supabase_url or "", settings.supabase_service_role_key or "", bucket
     )
 
 
-def get_evidence_storage() -> EvidenceStorage:
+def _storage(bucket: str) -> SupabaseStorage:
     if not (settings.supabase_url and settings.supabase_service_role_key):
         raise HTTPException(
             status_code=503, detail="File storage is not configured on this server."
         )
-    return _supabase_storage()
+    return _supabase_storage(bucket)
+
+
+def get_evidence_storage() -> EvidenceStorage:
+    return _storage(settings.evidence_bucket)
+
+
+def get_media_storage() -> EvidenceStorage:
+    return _storage(settings.media_bucket)
 
 
 CanRead = Annotated[RequestContext, Depends(require_permission(Permission.READ))]

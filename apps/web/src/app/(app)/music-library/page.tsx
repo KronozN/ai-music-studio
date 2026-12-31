@@ -44,16 +44,18 @@ export default function MusicLibraryPage() {
               <p className="text-xs text-neutral-400">
                 {track.source_type.replace("_", " ")}
                 {track.artist_or_provider ? ` · ${track.artist_or_provider}` : ""}
+                {track.has_audio ? " · audio added" : " · no audio"}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <TrackLength track={track} canEdit={canEdit} />
+              {/* A measured length comes from the audio file, so it cannot be typed over. */}
+              <TrackLength track={track} canEdit={canEdit && !track.has_audio} />
               <StatusBadge status={track.effective_rights_status} />
               <Link
                 href={`/rights-management/${track.id}`}
                 className="text-xs text-violet-300 hover:underline"
               >
-                Rights
+                Audio and rights
               </Link>
             </div>
           </li>

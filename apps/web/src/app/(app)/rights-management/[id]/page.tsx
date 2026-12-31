@@ -10,6 +10,7 @@ import { EvidenceProof } from "@/features/rights/evidence-proof";
 import { LicenceForm } from "@/features/rights/licence-form";
 import { LICENCE_SCOPES } from "@/features/rights/licence-schema";
 import { ReviewPanel } from "@/features/rights/review-panel";
+import { AudioPanel } from "@/features/tracks/audio-panel";
 import type { EvidenceCoverage, LicenceScope } from "@/lib/api";
 import { useMe, useTrack } from "@/lib/query/hooks";
 
@@ -97,6 +98,11 @@ export default function TrackRightsPage() {
       </div>
 
       <section className={card}>
+        <h2 className="font-semibold">Audio</h2>
+        <AudioPanel track={track} canEdit={canEdit} />
+      </section>
+
+      <section className={card}>
         <h2 className="font-semibold">Checklist</h2>
         {unmetRequirements.length === 0 ? (
           <p className="mt-2 text-sm text-emerald-300">
@@ -171,6 +177,7 @@ export default function TrackRightsPage() {
             key={`${track.id}:${track.rights_status}`}
             trackId={track.id}
             status={track.rights_status}
+            audioId={track.audio?.id ?? null}
             blockers={unmetRequirements}
             canSubmit={canEdit}
             canReview={canReview}
