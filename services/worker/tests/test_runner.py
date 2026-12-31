@@ -3,10 +3,9 @@ import time
 
 import pytest
 from ams_core.jobs import PIPELINES
+
 from ams_worker.handlers import HANDLERS
 from ams_worker.runner import WORKER_LOST, Runner
-
-PREPARE = ("PIPELINE_CHECK", "prepare")
 
 
 @pytest.fixture
