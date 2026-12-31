@@ -3,6 +3,7 @@ import {
   api,
   type ApiError,
   type EvidenceCreate,
+  type EvidenceFileUpload,
   type LicenceScope,
   type LicenceUpdate,
   type Me,
@@ -101,6 +102,9 @@ export const useUpdateLicence = (id: string) =>
 
 export const useAddEvidence = (id: string) =>
   useTrackMutation<EvidenceCreate>(id, (payload) => api.addEvidence(id, payload));
+
+export const useAddEvidenceFile = (id: string) =>
+  useTrackMutation<EvidenceFileUpload>(id, (input) => api.addEvidenceFile(id, input));
 
 export const useSubmitRights = (id: string) =>
   useTrackMutation<void>(id, () => api.submitRights(id));

@@ -225,8 +225,11 @@ def add_evidence_file(
         )
         db.commit()
     except Exception:
-        db.rollback()
-        _discard(storage, path)  # a failed save must not leave an orphan file behind
+        try:
+            db.rollback()
+        except Exception:
+            logger.warning("Rollback failed while undoing an evidence upload", exc_info=True)
+        _discard(storage, path)
         raise
     db.refresh(track)
     return track

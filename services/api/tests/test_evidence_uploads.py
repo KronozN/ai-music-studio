@@ -2,6 +2,7 @@ import hashlib
 
 import pytest
 from ams_core.evidence_files import MAX_BYTES
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_evidence_storage
 from app.core.config import settings
@@ -108,6 +109,26 @@ def test_a_put_that_fails_midway_leaves_no_object(client, track_id, storage):
     response = _upload(client, track_id)
 
     assert response.status_code == 503
+    assert not storage.objects
+
+
+def test_cleanup_still_runs_when_the_rollback_itself_fails(client, track_id, storage, monkeypatch):
+    """If the save fails and db.rollback() then raises too, the stored file must
+    still be removed, and the caller must see the save error, not the rollback's."""
+
+    def failing_log(*args, **kwargs):
+        raise ValueError("db boom")
+
+    def failing_rollback(self):
+        raise RuntimeError("rollback failed")
+
+    monkeypatch.setattr("app.services.rights._log", failing_log)
+    monkeypatch.setattr(Session, "rollback", failing_rollback)
+
+    with pytest.raises(ValueError) as exc_info:
+        _upload(client, track_id)
+    assert "db boom" in str(exc_info.value)
+    assert "rollback failed" not in str(exc_info.value).lower()
     assert not storage.objects
 
 
