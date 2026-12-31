@@ -36,6 +36,8 @@ const job = (status: Job["status"], over: Partial<Job> = {}) =>
     kind: "PIPELINE_CHECK",
     status,
     cost_cap_aud: "0.00",
+    cost_aud: "0",
+    plan: null,
     error: null,
     requested_by: "ana@example.com",
     created_at: "2026-12-31T00:00:00Z",
@@ -104,6 +106,49 @@ describe("JobsPanel", () => {
     expect(third).not.toBe(first);
   });
 
+  it("asks for a plan with a cap of A$0.50", async () => {
+    vi.mocked(api.createJob).mockResolvedValue(job("PENDING", { kind: "PLAYLIST_PLAN" }));
+    const user = await renderPanel([]);
+    await user.click(screen.getByRole("button", { name: "Plan playlist" }));
+    expect(await screen.findByRole("heading", { name: "Playlist plan" })).toBeInTheDocument();
+    expect(api.createJob).toHaveBeenCalledWith(
+      "p1",
+      { kind: "PLAYLIST_PLAN", cost_cap_aud: "0.50" },
+      expect.any(String),
+    );
+  });
+
+  it("shows a plan in full before it can be approved", async () => {
+    await renderPanel([
+      job("PENDING_REVIEW", {
+        kind: "PLAYLIST_PLAN",
+        cost_cap_aud: "0.50",
+        cost_aud: "0.12",
+        plan: {
+          provider: "fake",
+          summary: "Calm first.",
+          target_seconds: 1800,
+          known_seconds: 245,
+          tracks: [
+            { id: "t1", title: "Beta", artist: "Ana", duration_seconds: 245, rights_status: "APPROVED", is_new: true },
+            { id: "t2", title: "Zed", artist: null, duration_seconds: null, rights_status: "PENDING", is_new: false },
+          ],
+          removed: [{ id: "t3", title: "Old song" }],
+        },
+      }),
+    ]);
+    const [beta, zed] = within(
+      screen.getByRole("list", { name: "Proposed tracks" }),
+    ).getAllByRole("listitem");
+    expect(beta).toHaveTextContent("Beta · Ana4:05New");
+    expect(zed).toHaveTextContent("ZedLength unknownPENDING");
+    expect(screen.getByText("Made by the test planner, not by AI.")).toBeInTheDocument();
+    expect(screen.getByText(/Total 4:05 of 30:00 target, not counting 1/)).toBeInTheDocument();
+    expect(screen.getByText("Not in the plan: Old song")).toBeInTheDocument();
+    expect(screen.getByText(/Approving replaces/)).toBeInTheDocument();
+    expect(screen.getByText(/Cost A\$0.12 of A\$0.50 cap/)).toBeInTheDocument();
+  });
+
   it("ignores a second click while the first is on its way", async () => {
     vi.mocked(api.createJob).mockReturnValue(new Promise(() => {}));
     const user = await renderPanel([]);
@@ -131,7 +176,7 @@ describe("JobsPanel", () => {
     ["CANCELLED", []],
   ])("offers only the actions that apply when a job is %s", async (status, expected) => {
     await renderPanel([job(status)]);
-    expect(buttons()).toEqual(["Run test job", ...expected]);
+    expect(buttons()).toEqual(["Plan playlist", "Run test job", ...expected]);
   });
 
   it.each([

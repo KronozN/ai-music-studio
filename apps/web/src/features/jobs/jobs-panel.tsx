@@ -3,11 +3,14 @@
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { JobCreate } from "@/lib/api";
 import { newIdempotencyKey } from "@/lib/idempotency";
 import { useCreateJob, useJobs, useMe } from "@/lib/query/hooks";
 import { JobCard } from "./job-card";
 
 const VISIBLE = 3;
+const PLAN: JobCreate = { kind: "PLAYLIST_PLAN", cost_cap_aud: "0.50" };
+const CHECK: JobCreate = { kind: "PIPELINE_CHECK", cost_cap_aud: 0 };
 
 export function JobsPanel({ playlistId }: { playlistId: string }) {
   const jobs = useJobs(playlistId);
@@ -16,21 +19,21 @@ export function JobsPanel({ playlistId }: { playlistId: string }) {
   const [showAll, setShowAll] = useState(false);
   const inFlight = useRef(false);
   // Kept until the job is saved: trying again after a timeout finds the first job, not a new one.
-  const key = useRef<string | null>(null);
+  const keys = useRef<Partial<Record<JobCreate["kind"], string>>>({});
 
   const canEdit = !me.isError && (me.data?.permissions.includes("EDIT_CONTENT") ?? false);
   const all = jobs.data ?? [];
   const shown = showAll ? all : all.slice(0, VISIBLE);
 
-  function start() {
+  function start(payload: JobCreate) {
     if (inFlight.current) return;
     inFlight.current = true;
-    key.current ??= newIdempotencyKey();
+    const idempotencyKey = (keys.current[payload.kind] ??= newIdempotencyKey());
     create.mutate(
-      { payload: { kind: "PIPELINE_CHECK", cost_cap_aud: 0 }, idempotencyKey: key.current },
+      { payload, idempotencyKey },
       {
         onSuccess: () => {
-          key.current = null;
+          delete keys.current[payload.kind];
         },
         onSettled: () => {
           inFlight.current = false;
@@ -49,14 +52,30 @@ export function JobsPanel({ playlistId }: { playlistId: string }) {
           Jobs
         </h2>
         {canEdit && (
-          <Button type="button" variant="outline" disabled={create.isPending} onClick={start}>
-            {create.isPending ? "Starting…" : "Run test job"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={create.isPending}
+              onClick={() => start(PLAN)}
+              className="bg-violet-500 text-white hover:bg-violet-400"
+            >
+              Plan playlist
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={create.isPending}
+              onClick={() => start(CHECK)}
+            >
+              Run test job
+            </Button>
+          </div>
         )}
       </div>
       <p className="mt-1 text-xs text-neutral-400">
-        The test job checks that background work runs. It uses no AI, costs nothing and does not
-        change the playlist.
+        Plan playlist proposes tracks from your library for you to approve, and may spend up to
+        A$0.50. The test job only checks that background work runs: it costs nothing and changes
+        nothing.
       </p>
 
       {create.error && (

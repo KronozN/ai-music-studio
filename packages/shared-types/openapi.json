@@ -434,6 +434,10 @@
       },
       "JobDetail": {
         "properties": {
+          "cost_aud": {
+            "title": "Cost Aud",
+            "type": "string"
+          },
           "cost_cap_aud": {
             "title": "Cost Cap Aud",
             "type": "string"
@@ -474,6 +478,16 @@
           "kind": {
             "$ref": "#/components/schemas/JobKind"
           },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaylistPlanRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "playlist_id": {
             "format": "uuid",
             "title": "Playlist Id",
@@ -512,13 +526,15 @@
           "kind",
           "status",
           "cost_cap_aud",
+          "cost_aud",
           "error",
           "requested_by",
           "created_at",
           "updated_at",
           "finished_at",
           "steps",
-          "stages"
+          "stages",
+          "plan"
         ],
         "title": "JobDetail",
         "type": "object"
@@ -1073,6 +1089,78 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "PlanRemovedRead": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "PlanRemovedRead",
+        "type": "object"
+      },
+      "PlanTrackRead": {
+        "properties": {
+          "artist": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artist"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_new": {
+            "title": "Is New",
+            "type": "boolean"
+          },
+          "rights_status": {
+            "title": "Rights Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "duration_seconds",
+          "rights_status",
+          "is_new"
+        ],
+        "title": "PlanTrackRead",
+        "type": "object"
+      },
       "PlaylistCreate": {
         "properties": {
           "description": {
@@ -1127,6 +1215,51 @@
           "target_duration_minutes"
         ],
         "title": "PlaylistCreate",
+        "type": "object"
+      },
+      "PlaylistPlanRead": {
+        "description": "A proposed track list. Approving the job replaces the playlist's tracks with it.",
+        "properties": {
+          "known_seconds": {
+            "title": "Known Seconds",
+            "type": "integer"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRemovedRead"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "target_seconds": {
+            "title": "Target Seconds",
+            "type": "integer"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTrackRead"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "summary",
+          "target_seconds",
+          "known_seconds",
+          "tracks",
+          "removed"
+        ],
+        "title": "PlaylistPlanRead",
         "type": "object"
       },
       "PlaylistRead": {

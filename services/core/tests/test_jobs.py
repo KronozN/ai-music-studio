@@ -103,5 +103,5 @@ def test_step_names_are_unique_within_a_pipeline():
 
 def test_a_kind_without_a_pipeline_is_not_runnable():
     assert is_runnable_kind("PIPELINE_CHECK")
-    assert not is_runnable_kind("PLAYLIST_PLAN")
+    assert is_runnable_kind("PLAYLIST_PLAN")
     assert not is_runnable_kind("NOPE")

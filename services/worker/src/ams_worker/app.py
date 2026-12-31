@@ -9,7 +9,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from ams_worker.config import settings
-from ams_worker.handlers import HANDLERS
+from ams_worker.handlers import make_handlers
+from ams_worker.providers import PROVIDERS
 from ams_worker.runner import Runner
 
 # Celery logs two lines per task, and the sweep runs every few seconds. The runner logs the jobs.
@@ -45,7 +46,7 @@ def runner() -> Runner:
     engine = create_engine(settings.database_url, pool_pre_ping=True)
     return Runner(
         sessionmaker(bind=engine, autoflush=False, expire_on_commit=False),
-        HANDLERS,
+        make_handlers(PROVIDERS[settings.llm_provider]()),
         lease_seconds=settings.job_lease_seconds,
         max_retries=settings.job_max_retries,
     )

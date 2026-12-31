@@ -43,6 +43,7 @@ export type Readiness = Schemas["RenderReadiness"];
 export type RenderRequest = Schemas["RenderRequestRead"];
 export type Me = Schemas["MeResponse"];
 export type Job = Schemas["JobDetail"];
+export type PlaylistPlan = Schemas["PlaylistPlanRead"];
 export type JobStep = Schemas["JobStepRead"];
 export type JobCreate = Schemas["JobCreate"];
 export type JobDecision = Schemas["JobDecision"]["decision"];

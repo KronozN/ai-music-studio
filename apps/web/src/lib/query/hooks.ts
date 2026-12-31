@@ -102,10 +102,24 @@ export function jobsPollInterval(jobs: Job[] | undefined): number | false {
   return false;
 }
 
+const appliedPlans = (jobs: Job[] = []) =>
+  jobs.filter((j) => j.kind === "PLAYLIST_PLAN" && j.status === "COMPLETED").map((j) => j.id);
+
 export function useJobs(playlistId: string) {
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.jobs(playlistId);
   return useQuery<Job[], ApiError>({
-    queryKey: queryKeys.jobs(playlistId),
-    queryFn: () => api.listJobs(playlistId),
+    queryKey,
+    queryFn: async () => {
+      const jobs = await api.listJobs(playlistId);
+      const before = queryClient.getQueryData<Job[]>(queryKey);
+      const known = appliedPlans(before);
+      if (before && appliedPlans(jobs).some((id) => !known.includes(id))) {
+        // The worker has just changed the playlist, so show its new tracks.
+        void queryClient.invalidateQueries({ queryKey: queryKeys.playlist(playlistId) });
+      }
+      return jobs;
+    },
     staleTime: 0,
     refetchInterval: (query) => jobsPollInterval(query.state.data),
   });

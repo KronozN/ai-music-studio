@@ -9,7 +9,7 @@ from ams_core.permissions import Permission
 
 
 class JobKind(StrEnum):
-    PLAYLIST_PLAN = "PLAYLIST_PLAN"  # not runnable yet: it has no pipeline below
+    PLAYLIST_PLAN = "PLAYLIST_PLAN"  # proposes tracks; a person approves before they apply
     PIPELINE_CHECK = "PIPELINE_CHECK"  # no AI and no cost; proves the pipeline works
 
 
@@ -73,6 +73,7 @@ class Step:
 
 
 PIPELINES: dict[JobKind, tuple[Step, ...]] = {
+    JobKind.PLAYLIST_PLAN: (Step("plan"), Step("review", gate=True), Step("apply")),
     JobKind.PIPELINE_CHECK: (Step("prepare"), Step("review", gate=True), Step("finish")),
 }
 

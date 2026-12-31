@@ -5,6 +5,7 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import type { Job, JobStep } from "@/lib/api";
 import { useJobAction, type JobAction } from "@/lib/query/hooks";
+import { PlanPreview } from "./plan-preview";
 
 const KIND_LABELS: Record<Job["kind"], string> = {
   PIPELINE_CHECK: "Test job",
@@ -75,7 +76,8 @@ export function JobCard({ playlistId, job, canEdit }: JobCardProps) {
         </span>
       </div>
       <p className="mt-1 text-xs text-neutral-400">
-        Started by {job.requested_by} · {new Date(job.created_at).toLocaleString()}
+        Started by {job.requested_by} · {new Date(job.created_at).toLocaleString()} · Cost A$
+        {Number(job.cost_aud).toFixed(2)} of A${Number(job.cost_cap_aud).toFixed(2)} cap
       </p>
 
       <ol className="mt-3 space-y-1">
@@ -89,6 +91,8 @@ export function JobCard({ playlistId, job, canEdit }: JobCardProps) {
           </li>
         ))}
       </ol>
+
+      {job.plan && <PlanPreview plan={job.plan} waiting={reviewing} />}
 
       {job.status === "PENDING" && (
         <p className="mt-2 text-xs text-neutral-400">

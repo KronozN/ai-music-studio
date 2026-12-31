@@ -47,6 +47,31 @@ class JobStepRead(BaseModel):
     attempts: int
 
 
+class PlanTrackRead(BaseModel):
+    id: UUID
+    title: str
+    artist: str | None
+    duration_seconds: int | None
+    rights_status: str  # when the plan was made
+    is_new: bool
+
+
+class PlanRemovedRead(BaseModel):
+    id: UUID
+    title: str
+
+
+class PlaylistPlanRead(BaseModel):
+    """A proposed track list. Approving the job replaces the playlist's tracks with it."""
+
+    provider: str
+    summary: str
+    target_seconds: int
+    known_seconds: int  # tracks without a recorded length count as zero
+    tracks: list[PlanTrackRead]
+    removed: list[PlanRemovedRead]
+
+
 class JobDetail(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -55,6 +80,8 @@ class JobDetail(BaseModel):
     kind: JobKind
     status: JobStatus
     cost_cap_aud: Decimal
+    # Includes the highest possible cost of a paid call that is still running.
+    cost_aud: Decimal
     error: str | None
     requested_by: str
     created_at: UtcDatetime
@@ -62,3 +89,4 @@ class JobDetail(BaseModel):
     finished_at: UtcDatetime | None
     steps: list[JobStepRead]
     stages: list[JobStageRead]
+    plan: PlaylistPlanRead | None

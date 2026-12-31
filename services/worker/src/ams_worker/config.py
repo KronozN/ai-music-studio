@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -5,6 +7,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://ams:ams_dev_password@localhost:5433/ams"
     celery_broker_url: str = "redis://localhost:6379/0"
+
+    # Who writes playlist plans. "fake" uses no AI and costs nothing (ADR-0023).
+    llm_provider: Literal["fake"] = "fake"
 
     # Automatic retries of a failing step, after its first attempt.
     job_max_retries: int = Field(default=3, ge=0)
@@ -15,7 +20,7 @@ class Settings(BaseSettings):
     # How long a step may go without a sign of life before another worker takes over.
     job_lease_seconds: float = Field(default=60, gt=0)
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
 
 
 settings = Settings()
