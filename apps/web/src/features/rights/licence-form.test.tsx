@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ApiError, api, type Licence } from "@/lib/api";
+import { ApiError, api, type AudioTags, type Licence } from "@/lib/api";
 import { LicenceForm } from "../rights/licence-form";
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -34,7 +34,7 @@ const licence: Licence = {
   updated_at: "2026-12-05T00:00:00Z",
 };
 
-function renderForm(overrides: Partial<Licence> = {}, canEdit = true) {
+function renderForm(overrides: Partial<Licence> = {}, canEdit = true, tags?: AudioTags) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -45,6 +45,7 @@ function renderForm(overrides: Partial<Licence> = {}, canEdit = true) {
         scope="COMPOSITION"
         licence={{ ...licence, ...overrides }}
         canEdit={canEdit}
+        tags={tags}
       />
     </QueryClientProvider>,
   );
@@ -206,5 +207,24 @@ describe("LicenceForm", () => {
 
     await waitFor(() => expect(screen.getByLabelText("Territory")).toHaveValue("AU"));
     expect(screen.getByLabelText("Rights holder")).toHaveValue("Acme");
+  });
+
+  it("offers what the file says for empty fields, and saves nothing by itself", async () => {
+    const tags = { copyright: "Copyright © 2019-2024 Acme Records", licence: "CC BY 4.0" };
+    const user = renderForm({ terms_ref: "Contract 12" }, true, tags as AudioTags);
+    expect(screen.getByLabelText("Rights holder")).toHaveValue("");
+
+    await user.click(screen.getByRole("button", { name: "Fill in the empty fields" }));
+    expect(screen.getByLabelText("Rights holder")).toHaveValue("Acme Records");
+    expect(screen.getByLabelText("Licence or provider-terms reference")).toHaveValue("Contract 12");
+    expect(screen.getByLabelText("Rights basis")).toHaveValue("UNKNOWN");
+    expect(screen.getByLabelText("Commercial use")).toHaveValue("unknown");
+    expect(api.updateLicence).not.toHaveBeenCalled();
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("offers nothing to someone who cannot edit", () => {
+    renderForm({}, false, { copyright: "Acme" } as AudioTags);
+    expect(screen.queryByText(/audio file mentions/)).not.toBeInTheDocument();
   });
 });

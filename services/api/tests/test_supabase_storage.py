@@ -93,3 +93,22 @@ def test_a_network_failure_becomes_a_storage_error():
 
     with pytest.raises(StorageError):
         _storage(handler).put("evidence/x.pdf", b"d", "application/pdf")
+
+
+@pytest.mark.parametrize(
+    ("status", "message", "gone"),
+    [
+        (400, "Object not found", True),
+        (404, "Object not found", True),
+        (400, "Bucket not found", False),
+        (403, "Object not found", False),
+        (500, "boom", False),
+    ],
+)
+def test_deleting_a_file_that_is_already_gone_succeeds(status, message, gone):
+    storage = _storage(lambda request: httpx.Response(status, json={"message": message}))
+    if gone:
+        storage.delete("audio/a.mp3")
+    else:
+        with pytest.raises(StorageError):
+            storage.delete("audio/a.mp3")

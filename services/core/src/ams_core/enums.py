@@ -42,3 +42,12 @@ class WorkspaceRole(StrEnum):
     REVIEWER = "REVIEWER"
     PUBLISHER = "PUBLISHER"
     VIEWER = "VIEWER"
+
+
+class RemovalReason(StrEnum):
+    """Why a track was taken out of the library for good."""
+
+    COPYRIGHT = "COPYRIGHT"
+    DUPLICATE = "DUPLICATE"
+    MISTAKE = "MISTAKE"
+    OTHER = "OTHER"

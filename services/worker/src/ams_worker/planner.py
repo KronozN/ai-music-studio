@@ -63,6 +63,7 @@ def propose(ctx: StepContext, provider: PlannerProvider) -> dict:
                 select(Track)
                 .where(
                     Track.workspace_id == ctx.workspace_id,
+                    Track.removed_at.is_(None),
                     Track.rights_status != RightsStatus.REJECTED.value,
                     Track.duration_seconds.is_not(None),  # a plan has to add up
                 )
@@ -116,11 +117,15 @@ def apply(ctx: StepContext) -> dict:
         usable = {
             str(i)
             for i in db.scalars(
-                select(Track.id).where(
+                select(Track.id)
+                .where(
                     Track.workspace_id == ctx.workspace_id,
                     Track.id.in_(planned),
+                    Track.removed_at.is_(None),
                     Track.rights_status != RightsStatus.REJECTED.value,
                 )
+                .order_by(Track.id)  # always the same order, so two locks cannot deadlock
+                .with_for_update(read=True)  # none can be removed while the plan is applied
             )
         }
         if set(planned) - usable:

@@ -8,6 +8,7 @@ export const queryKeys = {
   health: ["health"] as const,
   me: ["me"] as const,
   tracks: ["tracks"] as const,
+  removedTracks: ["removed-tracks"] as const,
   track: (id: string) => ["tracks", id] as const,
   trackMutation: (id:string) => ["track-mutation", id] as const,
 };

@@ -8,7 +8,7 @@ import MusicLibraryPage from "./page";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { listTracks: vi.fn(), createTrack: vi.fn(), setTrackLength: vi.fn(), me: vi.fn().mockResolvedValue({ permissions: [] }) } };
+  return { ...actual, api: { listRemovedTracks: vi.fn().mockResolvedValue([]), listTracks: vi.fn(), createTrack: vi.fn(), setTrackLength: vi.fn(), me: vi.fn().mockResolvedValue({ permissions: [] }) } };
 });
 
 function renderPage() {

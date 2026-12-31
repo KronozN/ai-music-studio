@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     Uuid,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ams_db.base import Base
@@ -48,6 +49,14 @@ class Track(Base):
         order_by="MediaAsset.id", lazy="selectin"
     )
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("workspaces.id"))
+
+    # Set together when the track is removed (ADR-0026). The row stays as a record.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    removed_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    removed_by_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    removal_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    removal_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    audio_erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property
     def audio(self) -> "MediaAsset | None":
@@ -168,6 +177,7 @@ class MediaAsset(Base):
     duration_ms: Mapped[int] = mapped_column(Integer)
     sample_rate: Mapped[int] = mapped_column(Integer)
     channels: Mapped[int] = mapped_column(Integer)
+    tags: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     added_by: Mapped[str] = mapped_column(String(120))
     added_by_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

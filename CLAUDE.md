@@ -71,6 +71,7 @@ Track rights status: `PENDING → PENDING_REVIEW → APPROVED | REJECTED` (`app/
 - Editing rights on an APPROVED track sends it back to PENDING_REVIEW; editing a REJECTED track reopens it as PENDING. Identical saves are no-ops.
 - Four-eyes: the submitter cannot approve their own submission when the workspace has more than one member. In a solo workspace it is allowed but recorded as `self_approved`.
 - New audio on a track counts as an edit, because rights are approved for one recording (ADR-0025). Audio files are append-only `media_assets` rows; the newest is current.
+- Tracks are never deleted from the database. `services/removal.py` takes one out of the library and erases its audio (ADR-0026), so any new query for usable tracks must filter `Track.removed_at.is_(None)`. Tags read from a file are suggestions and must never set rights fields by themselves.
 - Job and rights status vocabularies are deliberately separate (ADR-0002).
 
 Service-layer errors (`app/services/errors.py`): raise `Conflict` (409, with blockers) or `PermissionDenied` (403); `main.py` maps them to responses.

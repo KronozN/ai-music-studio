@@ -14,26 +14,33 @@ from sqlalchemy.orm import Session
 from app.api.deps import (
     CanEdit,
     CanRead,
+    CanRemove,
     CanReview,
     RequestContext,
     get_evidence_storage,
     get_media_storage,
+    get_media_storage_if_configured,
 )
 from app.db import get_db
 from app.repositories import tracks as repo
 from app.schemas import (
+    AudioInspection,
+    AudioTags,
     DecisionRequest,
     EvidenceCreate,
     LicenceUpdate,
+    RemovedTrackRead,
     RevokeRequest,
     TrackCreate,
     TrackDetail,
     TrackRead,
+    TrackRemoval,
     TrackUpdate,
 )
 from app.schemas.tracks import validate_reference
-from app.services import audio_files
+from app.services import audio_files, removal
 from app.services import rights as svc
+from app.services.audio_tags import read_tags
 from app.services.errors import Unavailable
 from app.services.storage import EvidenceStorage, StorageError
 
@@ -49,9 +56,10 @@ def _get_or_404(db: Session, ctx: RequestContext, track_id: UUID) -> Track:
     return track
 
 
-def _detail(track: Track) -> TrackDetail:
+def _detail(db: Session, track: Track) -> TrackDetail:
     result = TrackDetail.model_validate(track)
-    result.unmet_requirements = svc.unmet_requirements(track)
+    result.unmet_requirements = svc.unmet(db, track)
+    result.also_used_by = removal.also_used_by(db, track)
     return result
 
 
@@ -70,15 +78,20 @@ def list_tracks(
     return repo.list_all(db, ctx.workspace_id, source_type, rights_status)
 
 
+@router.get("/removed", response_model=list[RemovedTrackRead])
+def list_removed_tracks(db: DbSession, ctx: CanRead):
+    return repo.list_removed(db, ctx.workspace_id)
+
+
 @router.get("/{track_id}", response_model=TrackDetail)
 def get_track(track_id: UUID, db: DbSession, ctx: CanRead):
-    return _detail(_get_or_404(db, ctx, track_id))
+    return _detail(db, _get_or_404(db, ctx, track_id))
 
 
 @router.patch("/{track_id}", response_model=TrackDetail)
 def update_track(track_id: UUID, payload: TrackUpdate, db: DbSession, ctx: CanEdit):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.set_length(db, track, payload.duration_seconds))
+    return _detail(db, svc.set_length(db, track, payload.duration_seconds))
 
 
 @router.put("/{track_id}/licences/{scope}", response_model=TrackDetail)
@@ -86,7 +99,7 @@ def update_licence(
     track_id: UUID, scope: LicenceScope, payload: LicenceUpdate, db: DbSession, ctx: CanEdit
 ):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.update_licence(db, track, scope, payload, ctx.user))
+    return _detail(db, svc.update_licence(db, track, scope, payload, ctx.user))
 
 
 @router.post(
@@ -94,12 +107,49 @@ def update_licence(
 )
 def add_evidence(track_id: UUID, payload: EvidenceCreate, db: DbSession, ctx: CanEdit):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.add_evidence(db, track, payload, ctx.user))
+    return _detail(db, svc.add_evidence(db, track, payload, ctx.user))
 
 
 logger = logging.getLogger(__name__)
 Storage = Annotated[EvidenceStorage, Depends(get_evidence_storage)]
 MediaStorage = Annotated[EvidenceStorage, Depends(get_media_storage)]
+
+
+def _checked_audio(
+    db: Session, ctx: RequestContext, file: UploadFile
+) -> tuple[audio_files.CheckedAudio, bytes]:
+    content = file.file.read(audio_files.MAX_BYTES + 1)
+    try:
+        checked = audio_files.check_audio(file.filename or "", content)
+    except audio_files.AudioFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    svc.refuse_removed_recording(db, ctx.workspace_id, checked.sha256)
+    return checked, content
+
+
+@router.post("/inspect-audio", response_model=AudioInspection)
+def inspect_audio(db: DbSession, ctx: CanEdit, file: Annotated[UploadFile, File()]):
+    """Read a file's length and tags to fill in a form. Nothing is stored."""
+    checked, content = _checked_audio(db, ctx, file)
+    return AudioInspection(
+        duration_seconds=max(1, round(checked.duration_ms / 1000)),
+        tags=AudioTags(**read_tags(content)),
+    )
+
+
+@router.post("/{track_id}/remove", response_model=RemovedTrackRead)
+def remove_track(
+    track_id: UUID,
+    payload: TrackRemoval,
+    db: DbSession,
+    ctx: CanRemove,
+    storage: Annotated[EvidenceStorage | None, Depends(get_media_storage_if_configured)],
+):
+    """Remove the track for good. Call it again if audio_erased_at comes back empty."""
+    track = repo.get(db, ctx.workspace_id, track_id, include_removed=True)
+    if track is None:
+        raise HTTPException(status_code=404, detail="Track not found")
+    return removal.remove(db, track, storage, payload.reason, payload.note, ctx.user)
 
 
 @router.post("/{track_id}/audio", response_model=TrackDetail, status_code=status.HTTP_201_CREATED)
@@ -111,13 +161,9 @@ def add_audio(
     file: Annotated[UploadFile, File()],
 ):
     track = _get_or_404(db, ctx, track_id)
-    content = file.file.read(audio_files.MAX_BYTES + 1)
-    try:
-        checked = audio_files.check_audio(file.filename or "", content)
-    except audio_files.AudioFileError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    checked, content = _checked_audio(db, ctx, file)
     return _detail(
-        svc.add_audio(db, track, storage, checked=checked, content=content, actor=ctx.user)
+        db, svc.add_audio(db, track, storage, checked=checked, content=content, actor=ctx.user)
     )
 
 
@@ -183,6 +229,7 @@ def add_evidence_file(
     except EvidenceFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return _detail(
+        db,
         svc.add_evidence_file(
             db,
             track,
@@ -194,7 +241,7 @@ def add_evidence_file(
             checked=checked,
             content=content,
             actor=ctx.user,
-        )
+        ),
     )
 
 
@@ -241,18 +288,18 @@ def download_evidence_file(
 @router.post("/{track_id}/rights/submit", response_model=TrackDetail)
 def submit_for_review(track_id: UUID, db: DbSession, ctx: CanEdit):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.submit_for_review(db, track, ctx.user))
+    return _detail(db, svc.submit_for_review(db, track, ctx.user))
 
 
 @router.post("/{track_id}/rights/decision", response_model=TrackDetail)
 def decide(track_id: UUID, payload: DecisionRequest, db: DbSession, ctx: CanReview):
     track = _get_or_404(db, ctx, track_id)
     return _detail(
-        svc.decide(db, track, payload.decision, ctx.user, payload.comments, payload.audio_id)
+        db, svc.decide(db, track, payload.decision, ctx.user, payload.comments, payload.audio_id)
     )
 
 
 @router.post("/{track_id}/rights/revoke", response_model=TrackDetail)
 def revoke(track_id: UUID, payload: RevokeRequest, db: DbSession, ctx: CanReview):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.revoke(db, track, ctx.user, payload.reason))
+    return _detail(db, svc.revoke(db, track, ctx.user, payload.reason))

@@ -5,11 +5,21 @@ import { useEffect, useLayoutEffect, useRef, useState, type SyntheticEvent } fro
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MAX_AUDIO_FILE_BYTES, type TrackAudio, type TrackDetail } from "@/lib/api";
+import { MAX_AUDIO_FILE_BYTES, type AudioTags, type TrackAudio, type TrackDetail } from "@/lib/api";
 import { formatSize } from "@/lib/format-size";
 import { useAddAudio, useLoadAudio, useTrackBusy } from "@/lib/query/hooks";
 import { formatLength } from "./length";
 
+const TAG_LABELS = [
+  ["title", "Title"],
+  ["artist", "Artist"],
+  ["album", "Album"],
+  ["copyright", "Copyright"],
+  ["publisher", "Publisher"],
+  ["licence", "Licence"],
+  ["licence_url", "Licence link"],
+  ["isrc", "ISRC"],
+] as const satisfies readonly (readonly [keyof AudioTags, string])[];
 const CHANNELS: Record<number, string> = { 1: "mono", 2: "stereo" };
 
 /** The track's audio file: listen to it, and (for editors) add or replace it. */
@@ -22,8 +32,37 @@ export function AudioPanel({ track, canEdit }: { track: TrackDetail; canEdit: bo
       ) : (
         <p className="mt-2 text-sm text-neutral-500">No audio file yet.</p>
       )}
+      {(track.also_used_by ?? []).length > 0 && (
+        <p className="mt-2 text-xs text-amber-300">
+          The same recording is also on: {(track.also_used_by ?? []).join(", ")}.
+        </p>
+      )}
+      <FileTags tags={track.audio?.tags} />
       {canEdit && <UploadForm track={track} />}
     </>
+  );
+}
+
+function FileTags({ tags }: { tags: AudioTags | null | undefined }) {
+  const found = TAG_LABELS.flatMap(([name, label]) => {
+    const value = tags?.[name];
+    return value ? [[label, value]] : [];
+  });
+  if (found.length === 0) return null;
+  return (
+    <div className="mt-3 rounded-lg bg-neutral-800/60 p-3 text-xs">
+      <p className="text-neutral-400">
+        What the file says about itself. Anyone can write this, so it is not proof of rights.
+      </p>
+      <dl className="mt-2 space-y-1">
+        {found.map(([label, value]) => (
+          <div key={label} className="flex gap-2">
+            <dt className="shrink-0 text-neutral-400">{label}:</dt>
+            <dd className="min-w-0 break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -84,7 +123,7 @@ function Player({ trackId, audio }: { trackId: string; audio: TrackAudio }) {
   );
 }
 
-function fileProblem(file: File | undefined): string | null {
+export function fileProblem(file: File | undefined): string | null {
   if (!file) return "Choose a file";
   if (file.size === 0) return "The file is empty";
   if (file.size > MAX_AUDIO_FILE_BYTES) return "The file is larger than 50 MB";
