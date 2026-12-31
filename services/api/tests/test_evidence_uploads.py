@@ -2,12 +2,12 @@ import hashlib
 
 import pytest
 from ams_core.evidence_files import MAX_BYTES
+from sqlalchemy.orm import Session
 
 from app.api.deps import get_evidence_storage
 from app.core.config import settings
 from app.main import app
 from app.services.storage import StorageError
-from sqlalchemy.orm import Session
 
 READ_ONLY_ROLE = "VIEWER"  # can read, cannot edit: adjust to your role names
 PDF = b"%PDF-1.7\n" + b"x" * 64
@@ -125,15 +125,16 @@ def test_cleanup_still_runs_when_the_rollback_itself_fails(client, track_id, sto
     monkeypatch.setattr("app.services.rights._log", failing_log)
     monkeypatch.setattr(Session, "rollback", failing_rollback)
 
-    try:
-        response = _upload(client, track_id)
-    except Exception as exc:  # the test client re-raises server errors
-        assert "rollback failed" not in str(exc)
-    else:
-        assert response.status_code == 500
-
+    # Failure path
+    with pytest.raises(ValueError) as exc_info:
+        _upload(client, track_id)
+    assert "rollback failed" not in str(exc_info.value).lower()
     assert not storage.objects
 
+    # Success path (separate test)
+    response = _upload(client, track_id)
+    assert response.status_code == 200
+    assert storage.objects
 
 def test_a_storage_failure_stores_nothing_and_reports_503(client, track_id, storage):
     storage.fail_put = True
