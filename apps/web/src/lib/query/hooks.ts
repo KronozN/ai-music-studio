@@ -2,6 +2,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import {
   api,
   type ApiError,
+  type Evidence,
   type EvidenceCreate,
   type EvidenceFileUpload,
   type LicenceScope,
@@ -13,6 +14,7 @@ import {
   type TrackDetail,
   type TrackSummary,
 } from "@/lib/api";
+import { saveBlob } from "@/lib/download";
 import { queryKeys } from "@/lib/query/keys";
 
 export function usePlaylists() {
@@ -105,6 +107,16 @@ export const useAddEvidence = (id: string) =>
 
 export const useAddEvidenceFile = (id: string) =>
   useTrackMutation<EvidenceFileUpload>(id, (input) => api.addEvidenceFile(id, input));
+
+/** Saves the file to the person's device. It changes nothing on the track, so it never locks it. */
+export function useDownloadEvidenceFile(trackId: string) {
+  return useMutation<void, ApiError, Evidence>({
+    mutationFn: async (item) => {
+      const blob = await api.downloadEvidenceFile(trackId, item.id, item.size_bytes ?? undefined);
+      saveBlob(blob, item.file_name ?? "evidence");
+    },
+  });
+}
 
 export const useSubmitRights = (id: string) =>
   useTrackMutation<void>(id, () => api.submitRights(id));

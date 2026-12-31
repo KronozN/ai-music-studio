@@ -77,6 +77,31 @@ describe("addEvidenceFile", () => {
   });
 });
 
+describe("transfer timeout", () => {
+  const TEN_MB = 10 * 1024 * 1024;
+  const bigFile = Object.defineProperty(new File(["x"], "big.pdf"), "size", { value: TEN_MB });
+
+  it.each([
+    ["upload", () => api.addEvidenceFile("t1", { ...upload, file: bigFile })],
+    ["download", () => api.downloadEvidenceFile("t1", 7, TEN_MB)],
+    ["download of unknown size", () => api.downloadEvidenceFile("t1", 7)],
+  ])("gives a 10 MB %s time on a slow link, but not forever", async (_name, start) => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined;
+      return new Promise(() => {});
+    });
+
+    void start().catch(() => {});
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(signal?.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(signal?.aborted).toBe(true);
+  });
+});
+
 describe("JSON requests", () => {
   it("still send a JSON content type", async () => {
     fetchMock.mockResolvedValue(new Response("[]", { status: 200 }));

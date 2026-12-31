@@ -167,6 +167,27 @@ describe("TrackRightsPage", () => {
     expect(screen.queryByRole("button", { name: "Submit for review" })).not.toBeInTheDocument();
   });
 
+  it("locks editing, without losing typed text, when a permission refresh fails", async () => {
+    vi.mocked(api.me).mockResolvedValue({ permissions: ["READ", "EDIT_CONTENT"] } as never);
+    const client = renderPage();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Description"), "Signed licence");
+
+    vi.mocked(api.me).mockRejectedValueOnce(new ApiError("Service unavailable", 503));
+    await client.refetchQueries({ queryKey: queryKeys.me });
+
+    expect(await screen.findByText(/could not check your permissions/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^save/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add evidence" })).toBeDisabled();
+    expect(screen.getByLabelText("Description")).toHaveValue("Signed licence");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Add evidence" })).toBeEnabled(),
+    );
+    expect(screen.getByLabelText("Description")).toHaveValue("Signed licence");
+  });
+
   it("shows the API's message when the track cannot be loaded", async () => {
     vi.mocked(api.me).mockResolvedValue({ permissions: ["READ"] } as never);
     vi.mocked(api.getTrack).mockRejectedValue(new ApiError("Track not found", 404));

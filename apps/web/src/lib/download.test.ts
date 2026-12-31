@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { saveBlob } from "./download";
 
+// jsdom does not implement these, so they are assigned rather than spied on.
+const { createObjectURL, revokeObjectURL } = URL;
+
 afterEach(() => {
+  Object.assign(URL, { createObjectURL, revokeObjectURL });
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
