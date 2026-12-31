@@ -10,7 +10,11 @@ vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
   return {
     ...actual,
-    api: { addEvidence: vi.fn(), listTracks: vi.fn().mockResolvedValue([]) },
+    api: {
+      addEvidence: vi.fn(),
+      addEvidenceFile: vi.fn(),
+      listTracks: vi.fn().mockResolvedValue([]),
+    },
   };
 });
 
@@ -59,6 +63,49 @@ describe("EvidenceForm", () => {
       reference: "https://example.com/terms",
     });
     await waitFor(() => expect(screen.getByLabelText("Description")).toHaveValue(""));
+  });
+
+  it("uploads a chosen file instead of a link", async () => {
+    vi.mocked(api.addEvidenceFile).mockResolvedValue({ id: "t1" } as never);
+    const user = renderForm();
+    const file = new File(["%PDF-1.7"], "licence.pdf", { type: "application/pdf" });
+    await user.selectOptions(screen.getByLabelText("Covers"), "BOTH");
+    await user.type(screen.getByLabelText("Description"), "Signed licence");
+    await user.click(screen.getByLabelText("Upload a file"));
+    await user.click(addButton());
+    expect(await screen.findByText("Choose a file")).toBeInTheDocument();
+    expect(api.addEvidenceFile).not.toHaveBeenCalled();
+
+    await user.upload(screen.getByLabelText(/^File/), file);
+    await user.click(addButton());
+
+    await waitFor(() => expect(api.addEvidenceFile).toHaveBeenCalledTimes(1));
+    const [id, input] = vi.mocked(api.addEvidenceFile).mock.calls[0];
+    expect(id).toBe("t1");
+    expect(input).toEqual({
+      applies_to: "BOTH",
+      kind: "PROVIDER_TERMS_SNAPSHOT",
+      description: "Signed licence",
+      reference: null,
+      file,
+    });
+    expect(input.file).toBe(file);
+    expect(api.addEvidence).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText("Description")).toHaveValue(""));
+  });
+
+  it("forgets the chosen file when switching to a link and back", async () => {
+    const user = renderForm();
+    await user.selectOptions(screen.getByLabelText("Covers"), "BOTH");
+    await user.type(screen.getByLabelText("Description"), "Signed licence");
+    await user.click(screen.getByLabelText("Upload a file"));
+    await user.upload(screen.getByLabelText(/^File/), new File(["x"], "licence.pdf"));
+    await user.click(screen.getByLabelText("Link"));
+    await user.click(screen.getByLabelText("Upload a file"));
+    await user.click(addButton());
+
+    expect(await screen.findByText("Choose a file")).toBeInTheDocument();
+    expect(api.addEvidenceFile).not.toHaveBeenCalled();
   });
 
   it("shows the API's message when adding fails", async () => {

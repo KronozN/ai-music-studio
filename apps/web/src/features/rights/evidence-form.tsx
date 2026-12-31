@@ -2,17 +2,18 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, type SyntheticEvent } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAddEvidence, useTrackBusy } from "@/lib/query/hooks";
+import { useAddEvidence, useAddEvidenceFile, useTrackBusy } from "@/lib/query/hooks";
 import {
   EVIDENCE_KINDS,
   defaultEvidenceValues,
   evidenceFormSchema,
   toEvidenceCreate,
+  toEvidenceFileUpload,
   type EvidenceFormValues,
 } from "./evidence-schema";
 
@@ -27,25 +28,34 @@ const COVERAGE_LABELS = {
 } as const;
 
 export function EvidenceForm({ trackId }: { trackId: string }) {
-  const add = useAddEvidence(trackId);
+  const addLink = useAddEvidence(trackId);
+  const addFile = useAddEvidenceFile(trackId);
   const busy = useTrackBusy(trackId);
   const inFlight = useRef(false);
   const {
+    control,
     register,
+    setValue,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitted },
   } = useForm<EvidenceFormValues>({
     resolver: zodResolver(evidenceFormSchema),
     defaultValues: defaultEvidenceValues,
   });
+  const mode = useWatch({ control, name: "mode" });
+  const error = addLink.error ?? addFile.error;
 
   const submit = handleSubmit(async (values) => {
+    // Clear an earlier failure from either route before trying again.
+    addLink.reset();
+    addFile.reset();
     try {
-      await add.mutateAsync(toEvidenceCreate(values));
+      if (values.mode === "file") await addFile.mutateAsync(toEvidenceFileUpload(values));
+      else await addLink.mutateAsync(toEvidenceCreate(values));
       reset(defaultEvidenceValues);
     } catch {
-      // The failure is shown from add.error below.
+      // The failure is shown from error below.
     }
   });
 
@@ -115,30 +125,74 @@ export function EvidenceForm({ trackId }: { trackId: string }) {
           )}
         </div>
         <div>
-          <Label htmlFor="evidence-reference" className={labelClass}>
-            URL or storage path
-          </Label>
-          <Input
-            id="evidence-reference"
-            aria-invalid={Boolean(errors.reference)}
-            {...register("reference")}
-          />
-          {errors.reference && (
-            <p role="alert" className="mt-1 text-xs text-red-400">
-              {errors.reference.message}
-            </p>
+          <fieldset className="mb-2 flex gap-4 text-xs text-neutral-300">
+            <legend className="mb-1 text-neutral-400">Proof</legend>
+            {(["link", "file"] as const).map((value) => (
+              <label key={value} className="flex items-center gap-1.5">
+                <input
+                  type="radio"
+                  value={value}
+                  disabled={busy}
+                  {...register("mode", {
+                    // The file input remounts empty, so forget the earlier choice too.
+                    onChange: () => setValue("file", null),
+                  })}
+                />
+                {value === "link" ? "Link" : "Upload a file"}
+              </label>
+            ))}
+          </fieldset>
+          {mode === "file" ? (
+            <>
+              <Label htmlFor="evidence-file" className={labelClass}>
+                File (PDF, PNG, JPEG or text, up to 10 MB)
+              </Label>
+              <Input
+                id="evidence-file"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.txt"
+                disabled={busy}
+                aria-invalid={Boolean(errors.file)}
+                onChange={(event) =>
+                  setValue("file", event.target.files?.[0] ?? null, {
+                    shouldValidate: isSubmitted,
+                  })
+                }
+              />
+              {errors.file && (
+                <p role="alert" className="mt-1 text-xs text-red-400">
+                  {errors.file.message}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <Label htmlFor="evidence-reference" className={labelClass}>
+                URL or storage path
+              </Label>
+              <Input
+                id="evidence-reference"
+                aria-invalid={Boolean(errors.reference)}
+                {...register("reference")}
+              />
+              {errors.reference && (
+                <p role="alert" className="mt-1 text-xs text-red-400">
+                  {errors.reference.message}
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>
 
-      {add.error && (
+      {error && (
         <p role="alert" className="text-sm text-red-400">
-          {add.error.message}
+          {error.message}
         </p>
       )}
 
       <Button type="submit" variant="outline" disabled={busy}>
-        {add.isPending ? "Adding…" : "Add evidence"}
+        {addLink.isPending || addFile.isPending ? "Adding…" : "Add evidence"}
       </Button>
       <p className="text-xs text-neutral-500">
         * This action may take a few moments to complete
