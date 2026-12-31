@@ -12,15 +12,12 @@ describe("saveBlob", () => {
     vi.useFakeTimers();
     URL.createObjectURL = vi.fn(() => "blob:test");
     URL.revokeObjectURL = vi.fn();
-    let link: HTMLAnchorElement | undefined;
-    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      link = this;
-    });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     saveBlob(new Blob(["x"]), "licence.pdf");
 
+    expect(click).toHaveBeenCalledTimes(1);
+    const link = click.mock.contexts[0] as HTMLAnchorElement | undefined;
     expect(link?.download).toBe("licence.pdf");
     expect(link?.href).toBe("blob:test");
     expect(document.querySelector("a[download]")).toBeNull(); // the temporary link is removed

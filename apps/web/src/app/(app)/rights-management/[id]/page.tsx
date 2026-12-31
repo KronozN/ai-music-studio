@@ -151,8 +151,8 @@ export default function TrackRightsPage() {
               <EvidenceProof trackId={track.id} item={item} />
             </li>
           ))}
-          {canEdit && <EvidenceForm trackId={track.id} />}
         </ul>
+        {canEdit && <EvidenceForm trackId={track.id} />}
       </section>
 
       <section className={card}>
