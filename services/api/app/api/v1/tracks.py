@@ -6,13 +6,13 @@ from uuid import UUID
 from ams_core.enums import EvidenceKind, RightsStatus, SourceType
 from ams_core.evidence_files import MAX_BYTES, EvidenceFileError, belongs_to, check_upload
 from ams_core.licences import EvidenceCoverage, LicenceScope
+from ams_db.models import Track
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import CanEdit, CanRead, CanReview, RequestContext, get_evidence_storage
 from app.db import get_db
-from app.models import Track
 from app.repositories import tracks as repo
 from app.schemas import (
     DecisionRequest,

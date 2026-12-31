@@ -5,16 +5,17 @@ import uuid
 import jwt
 import psycopg
 import pytest
+from ams_db import models  # noqa: F401  (registers tables on Base.metadata)
+from ams_db.base import Base
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
-from app import models  # noqa: F401  (registers tables on Base.metadata)
 from app.api.deps import get_evidence_storage
 from app.core.security import TokenVerifier, get_token_verifier
-from app.db import Base, get_db
+from app.db import get_db
 from app.main import app
 from app.services.storage import StorageError
 from app.tools.migrate import migrate, to_psycopg_url

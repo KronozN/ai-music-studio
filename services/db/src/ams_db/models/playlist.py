@@ -5,8 +5,8 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import Base
-from app.models.common import utc_now
+from ams_db.base import Base
+from ams_db.models.common import utc_now
 
 
 class Playlist(Base):

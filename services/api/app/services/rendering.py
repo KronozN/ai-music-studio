@@ -2,11 +2,11 @@ from uuid import UUID
 
 from ams_core.enums import RenderType, RightsStatus
 from ams_core.rights_rules import unmet_requirements
+from ams_db.models import Playlist, PlaylistTrack, RenderRequest, Track
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
-from app.models import Playlist, PlaylistTrack, RenderRequest, Track
 from app.schemas import Blocker
 from app.services.errors import Conflict
 

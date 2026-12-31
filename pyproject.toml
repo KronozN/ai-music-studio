@@ -1,5 +1,5 @@
 [tool.uv.workspace]
-members = ["services/api", "services/core"]
+members = ["services/api", "services/core", "services/db"]
 
 [tool.ruff]
 target-version = "py311"

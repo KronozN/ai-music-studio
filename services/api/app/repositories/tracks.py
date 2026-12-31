@@ -1,10 +1,9 @@
 from uuid import UUID
 
 from ams_core.enums import RightsStatus, SourceType
+from ams_db.models import Track
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
-from app.models import Track
 
 
 def get(db: Session, workspace_id: UUID, track_id: UUID) -> Track | None:

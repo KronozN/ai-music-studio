@@ -1,12 +1,12 @@
 from typing import Annotated
 from uuid import UUID
 
+from ams_db.models import Playlist
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import CanEdit, CanRead, CanRequestRender, RequestContext
 from app.db import get_db
-from app.models import Playlist
 from app.repositories import playlists as playlists_repo
 from app.repositories import render_requests as renders_repo
 from app.repositories import tracks as tracks_repo

@@ -1,7 +1,6 @@
+import ams_db.models  # noqa: F401
+from ams_db.base import Base
 from sqlalchemy import text
-
-import app.models  # noqa: F401
-from app.db import Base
 
 LEGACY = {"track_rights", "rights_evidence"}
 

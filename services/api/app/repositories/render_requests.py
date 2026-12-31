@@ -1,9 +1,8 @@
 from uuid import UUID
 
+from ams_db.models import RenderRequest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
-from app.models import RenderRequest
 
 
 def list_for_playlist(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[RenderRequest]:

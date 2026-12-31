@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-AI Music Studio: a platform for building music playlists, tracking track-level rights/provenance, rendering long-form videos and preparing YouTube uploads, with human approval gates. The README describes the full target design (LangGraph agents, Celery workers, FFmpeg rendering, YouTube upload); much of it is **not built yet**. What exists today: the Next.js web app, the FastAPI API (playlists, tracks, rights review, render readiness, workspaces/roles), and the shared `ams_core` Python package. There is no `services/worker` yet, and the README's repository tree is aspirational.
+AI Music Studio: a platform for building music playlists, tracking track-level rights/provenance, rendering long-form videos and preparing YouTube uploads, with human approval gates. The README describes the full target design (LangGraph agents, Celery workers, FFmpeg rendering, YouTube upload); much of it is **not built yet**. What exists today: the Next.js web app, the FastAPI API (playlists, tracks, rights review, render readiness, workspaces/roles), and the shared `ams_core` and `ams_db` Python packages. There is no `services/worker` yet, and the README's repository tree is aspirational.
 
 Architecture decisions are recorded in `docs/adr/` (index in `docs/adr/README.md`). Read the relevant ADR before changing auth, tenancy, status vocabularies, migrations or the frontend data layer. Change a decision by adding a superseding ADR, never by rewriting an old one.
 
@@ -29,7 +29,7 @@ pnpm --filter web exec vitest run -t "test name"             # by name
 pnpm types:generate      # regenerate packages/shared-types from the API's OpenAPI schema
 ```
 
-Python (uv workspace, members `services/api` and `services/core`):
+Python (uv workspace, members `services/api`, `services/core` and `services/db`):
 
 ```bash
 cd services/api
@@ -48,8 +48,9 @@ Env files: copy `.env.example` into `apps/web/.env.local` and `services/api/.env
 
 ### Monorepo layout
 - `apps/web`: Next.js App Router (Next 16, React 19, Tailwind 4, shadcn/ui). Read `apps/web/AGENTS.md`: this Next.js version differs from your training data, so check `apps/web/node_modules/next/dist/docs/` before writing Next code.
-- `services/api`: FastAPI with SQLAlchemy 2 and psycopg. Routes live in `app/api/v1/` → services (`app/services/`) → repositories and models. Routes stay thin; business rules go in services.
+- `services/api`: FastAPI with SQLAlchemy 2 and psycopg. Routes live in `app/api/v1/` → services (`app/services/`) → repositories → models (in `ams_db`). Routes stay thin; business rules go in services.
 - `services/core` (`ams_core`): pure-Python domain rules shared by the API and the future worker: enums (status vocabularies, roles, source types), `permissions.py` (role → permission map, fails closed for unknown roles), and `rights_rules.unmet_requirements()` (the deterministic rights checklist). Keep it free of ORM and web imports.
+- `services/db` (`ams_db`): the SQLAlchemy base and all models, shared by the API and the future worker (ADR-0021). It must never import the API or a web framework.
 - `packages/shared-types`: **generated** TypeScript types (`openapi.json` → `src/schema.d.ts`). Never edit by hand.
 - `infrastructure/migrations`: SQL is the schema source of truth (ADR-0001).
 
