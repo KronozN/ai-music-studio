@@ -15,7 +15,8 @@
     "infra:logs": "docker compose -f infrastructure/docker/docker-compose.dev.yml logs -f",
     "infra:reset": "docker compose -f infrastructure/docker/docker-compose.dev.yml down -v",
     "dev:api": "uv run --directory services/api uvicorn app.main:app --reload --port 8000",
-    "dev:all": "pnpm infra:up && concurrently -n web,api -c cyan,magenta \"pnpm dev\" \"pnpm dev:api\"",
+    "dev:worker": "uv run --directory services/worker celery -A ams_worker.app worker --beat --concurrency 2 --loglevel INFO",
+    "dev:all": "pnpm infra:up && concurrently -n web,api,worker -c cyan,magenta,yellow \"pnpm dev\" \"pnpm dev:api\" \"pnpm dev:worker\"",
     "db:migrate": "uv run --directory services/api python -m app.tools.migrate",
     "types:generate": "uv run --directory services/api python -m app.tools.export_openapi && pnpm --filter @ai-music-studio/shared-types generate"
   },

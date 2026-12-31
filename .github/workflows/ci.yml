@@ -64,6 +64,11 @@ jobs:
         working-directory: services/api
       - run: uv run pytest ../core/tests -q
         working-directory: services/api
+      - name: Worker checks
+        working-directory: services/worker
+        run: |
+          uv run ruff check --config ./pyproject.toml --force-exclude . ../core ../db
+          uv run pytest -q
     services:
       postgres:
         image: postgres:17-alpine

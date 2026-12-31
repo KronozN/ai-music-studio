@@ -1,5 +1,7 @@
 """Rules for production jobs. Pure logic shared by the API and the worker (ADR-0020)."""
 
+from collections.abc import Collection
+from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
@@ -7,7 +9,8 @@ from ams_core.permissions import Permission
 
 
 class JobKind(StrEnum):
-    PLAYLIST_PLAN = "PLAYLIST_PLAN"
+    PLAYLIST_PLAN = "PLAYLIST_PLAN"  # not runnable yet: it has no pipeline below
+    PIPELINE_CHECK = "PIPELINE_CHECK"  # no AI and no cost; proves the pipeline works
 
 
 class JobStatus(StrEnum):
@@ -58,6 +61,30 @@ _PEOPLE_ONLY = frozenset(
         (JobStatus.FAILED, JobStatus.PENDING),
     }
 )
+
+# Statuses the worker acts on. Anything else is finished or waiting for a person.
+RUNNABLE = frozenset({JobStatus.PENDING, JobStatus.APPROVED, JobStatus.PROCESSING})
+
+
+@dataclass(frozen=True)
+class Step:
+    name: str
+    gate: bool = False  # a pause where a person approves or rejects
+
+
+PIPELINES: dict[JobKind, tuple[Step, ...]] = {
+    JobKind.PIPELINE_CHECK: (Step("prepare"), Step("review", gate=True), Step("finish")),
+}
+
+
+def is_runnable_kind(kind: str) -> bool:
+    return kind in PIPELINES
+
+
+def next_step(kind: str, completed: Collection[str]) -> Step | None:
+    """The first step that has not completed, or None when the job is done."""
+    return next((s for s in PIPELINES[JobKind(kind)] if s.name not in completed), None)
+
 
 # What an agent may do inside the job's workspace, whatever role the requester holds.
 # It never includes REVIEW_RIGHTS or PUBLISH: those decisions belong to people.

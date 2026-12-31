@@ -1,6 +1,6 @@
 # ADR-0021: Shared ams_db package for the database models
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-31
 
 ## Context

@@ -6,9 +6,13 @@ from ams_core.jobs import (
     _NEXT,
     AGENT_PERMISSIONS,
     FINISHED,
+    PIPELINES,
+    RUNNABLE,
     InvalidTransition,
     JobStatus,
     check_transition,
+    is_runnable_kind,
+    next_step,
     within_budget,
 )
 from ams_core.permissions import Permission
@@ -77,3 +81,27 @@ def test_budget(spent, cost, cap, allowed):
 def test_a_negative_cost_is_an_error():
     with pytest.raises(ValueError, match="negative"):
         within_budget(Decimal(0), Decimal(-1), Decimal(1))
+
+
+def test_every_status_is_finished_runnable_or_waiting_for_a_person():
+    assert set(JobStatus) == FINISHED | RUNNABLE | {JobStatus.PENDING_REVIEW}
+    assert not FINISHED & RUNNABLE
+
+
+def test_steps_run_in_order_and_then_stop():
+    done, seen = set(), []
+    while step := next_step("PIPELINE_CHECK", done):
+        seen.append((step.name, step.gate))
+        done.add(step.name)
+    assert seen == [("prepare", False), ("review", True), ("finish", False)]
+
+
+def test_step_names_are_unique_within_a_pipeline():
+    for steps in PIPELINES.values():
+        assert len({s.name for s in steps}) == len(steps)
+
+
+def test_a_kind_without_a_pipeline_is_not_runnable():
+    assert is_runnable_kind("PIPELINE_CHECK")
+    assert not is_runnable_kind("PLAYLIST_PLAN")
+    assert not is_runnable_kind("NOPE")

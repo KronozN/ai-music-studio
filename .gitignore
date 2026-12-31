@@ -16,3 +16,7 @@ graphify-out/
 # Python build output
 build/
 *.egg-info/
+
+
+# Celery beat state
+celerybeat-schedule*
