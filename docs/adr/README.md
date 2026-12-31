@@ -22,3 +22,5 @@ One file per decision. Change a decision by adding a new ADR that supersedes the
 | [0016](0016-roles-and-verified-actors.md) | Roles, verified actors and separation of duties | Accepted |
 | [0017](0017-generated-api-types.md) | Frontend API types are generated from the backend | Accepted |
 | [0018](0018-frontend-data-layer.md) | Frontend data layer | Accepted |
+| [0019](0019-scoped-music-licences.md) | Scoped music licences, approvals and revoke | Accepted |
+| [0020](0020-production-jobs-and-agent-limits.md) | Production jobs, stages and limits on agents | Proposed |
