@@ -4,23 +4,15 @@ A step can run more than once (a crash, a retry), so a handler must be safe to r
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass
-from uuid import UUID
+from functools import partial
 
 from ams_core.jobs import JobKind
 from ams_db.models import Playlist, PlaylistTrack
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, sessionmaker
 
-
-@dataclass(frozen=True)
-class StepContext:
-    sessions: sessionmaker[Session]
-    workspace_id: UUID
-    job_id: UUID
-    playlist_id: UUID
-    attempt: int
-
+from ams_worker import planner
+from ams_worker.context import StepContext
+from ams_worker.providers import PlannerProvider
 
 Handler = Callable[[StepContext], dict]
 
@@ -47,7 +39,10 @@ def _check_finish(_: StepContext) -> dict:
     return {"checked": True}
 
 
-HANDLERS: dict[tuple[str, str], Handler] = {
-    (JobKind.PIPELINE_CHECK, "prepare"): _check_prepare,
-    (JobKind.PIPELINE_CHECK, "finish"): _check_finish,
-}
+def make_handlers(provider: PlannerProvider) -> dict[tuple[str, str], Handler]:
+    return {
+        (JobKind.PIPELINE_CHECK, "prepare"): _check_prepare,
+        (JobKind.PIPELINE_CHECK, "finish"): _check_finish,
+        (JobKind.PLAYLIST_PLAN, "plan"): partial(planner.propose, provider=provider),
+        (JobKind.PLAYLIST_PLAN, "apply"): planner.apply,
+    }

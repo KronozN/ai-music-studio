@@ -15,7 +15,9 @@ from ams_db.models import JobStage, ProductionJob
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from ams_worker.handlers import Handler, StepContext
+from ams_worker.context import StepContext
+from ams_worker.errors import PermanentStepError, StepError
+from ams_worker.handlers import Handler
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +128,7 @@ class Runner:
                     workspace_id=job.workspace_id,
                     job_id=job.id,
                     playlist_id=job.playlist_id,
+                    stage_id=stage.id,
                     attempt=stage.attempt,
                 ),
             )
@@ -137,6 +140,11 @@ class Runner:
         try:
             with self._keep_lease(claim.stage_id):
                 output = self._handlers[claim.kind, claim.step](claim.context)
+        except StepError as exc:  # written for the user, so it can be shown as it is
+            logger.warning("Job %s: step %s: %s", claim.context.job_id, claim.step, exc)
+            give_up = isinstance(exc, PermanentStepError)
+            self._finish(claim, StageStatus.FAILED, error=str(exc), give_up=give_up)
+            return False
         except Exception as exc:
             # The details stay in the log: they could contain a provider's private data.
             logger.exception("Job %s: step %s failed", claim.context.job_id, claim.step)
@@ -152,6 +160,7 @@ class Runner:
         *,
         output: dict | None = None,
         error: str | None = None,
+        give_up: bool = False,
     ) -> bool:
         """Store the result. Returns False if this worker no longer owns the step."""
         with self._sessions.begin() as db:
@@ -165,6 +174,9 @@ class Runner:
             stage.output = output
             stage.error = error
             stage.finished_at = func.now()
+            if give_up and not cancelled:
+                job.error = error
+                move(job, JobStatus.FAILED, by_person=False)
             return not cancelled
 
     @contextmanager

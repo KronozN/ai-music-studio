@@ -4,8 +4,11 @@ import time
 import pytest
 from ams_core.jobs import PIPELINES
 
-from ams_worker.handlers import HANDLERS
+from ams_worker.handlers import make_handlers
+from ams_worker.providers import FakePlanner
 from ams_worker.runner import WORKER_LOST, Runner
+
+HANDLERS = make_handlers(FakePlanner())
 
 
 @pytest.fixture
@@ -136,7 +139,10 @@ def test_cancelling_during_a_step_stops_the_job(make_runner, new_job, load, pers
     assert runner.sweep() == []
 
 
-def test_a_kind_without_a_pipeline_fails_instead_of_looping(make_runner, new_job, load):
+def test_a_kind_without_a_pipeline_fails_instead_of_looping(
+    make_runner, new_job, load, monkeypatch
+):
+    monkeypatch.delitem(PIPELINES, "PLAYLIST_PLAN")
     runner, job_id = make_runner(), new_job(kind="PLAYLIST_PLAN")
     runner.run(job_id)
     assert load(job_id).status == "FAILED"

@@ -102,6 +102,24 @@ describe("PlaylistDetail", () => {
     await waitFor(() => expect(screen.queryByText("1. Night Drive")).not.toBeInTheDocument());
   });
 
+  it("shows the new tracks once an approved plan has been applied", async () => {
+    const plan = (status: string) =>
+      [{ id: "j1", kind: "PLAYLIST_PLAN", status, steps: [], stages: [], plan: null }] as never;
+    vi.mocked(api.listJobs).mockResolvedValue(plan("APPROVED"));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderPage();
+      expect(await screen.findByText("No tracks yet.")).toBeInTheDocument();
+      await screen.findByText("Approved, continuing");
+      serve([item], true);
+      vi.mocked(api.listJobs).mockResolvedValue(plan("COMPLETED"));
+      await vi.advanceTimersByTimeAsync(2_100);
+      expect(await screen.findByText("1. Night Drive")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("lists the blockers when a render is refused", async () => {
     serve([item], true);
     vi.mocked(api.requestRender).mockRejectedValue(

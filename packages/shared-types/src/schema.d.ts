@@ -548,6 +548,8 @@ export interface components {
         };
         /** JobDetail */
         JobDetail: {
+            /** Cost Aud */
+            cost_aud: string;
             /** Cost Cap Aud */
             cost_cap_aud: string;
             /**
@@ -565,6 +567,7 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["JobKind"];
+            plan: components["schemas"]["PlaylistPlanRead"] | null;
             /**
              * Playlist Id
              * Format: uuid
@@ -740,6 +743,34 @@ export interface components {
             user: components["schemas"]["UserInfo"];
             workspace: components["schemas"]["WorkspaceInfo"];
         };
+        /** PlanRemovedRead */
+        PlanRemovedRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** PlanTrackRead */
+        PlanTrackRead: {
+            /** Artist */
+            artist: string | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is New */
+            is_new: boolean;
+            /** Rights Status */
+            rights_status: string;
+            /** Title */
+            title: string;
+        };
         /** PlaylistCreate */
         PlaylistCreate: {
             /** Description */
@@ -752,6 +783,24 @@ export interface components {
             name: string;
             /** Target Duration Minutes */
             target_duration_minutes: number;
+        };
+        /**
+         * PlaylistPlanRead
+         * @description A proposed track list. Approving the job replaces the playlist's tracks with it.
+         */
+        PlaylistPlanRead: {
+            /** Known Seconds */
+            known_seconds: number;
+            /** Provider */
+            provider: string;
+            /** Removed */
+            removed: components["schemas"]["PlanRemovedRead"][];
+            /** Summary */
+            summary: string;
+            /** Target Seconds */
+            target_seconds: number;
+            /** Tracks */
+            tracks: components["schemas"]["PlanTrackRead"][];
         };
         /** PlaylistRead */
         PlaylistRead: {

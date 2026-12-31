@@ -1,8 +1,11 @@
 import uuid
 
 import pytest
-from ams_core.jobs import JobStatus
+from ams_core.jobs import PIPELINES, JobStatus
+from ams_core.planning import Brief, PlanTrack, plan_output
 from ams_db.jobs import lock_job, move
+from ams_db.models import JobStage
+from ams_db.models.common import utc_now
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -101,7 +104,45 @@ def test_the_idempotency_key_is_required(client, playlist_id):
     assert client.post(f"{API}/playlists/{playlist_id}/jobs", json=CHECK).status_code == 422
 
 
-def test_a_kind_that_cannot_run_yet_is_refused(client, playlist_id):
+def test_a_waiting_plan_is_shown_with_its_cost(client, engine, playlist_id, advance):
+    """Uses the worker's own function for the stored plan, so both sides agree on its shape."""
+    created = _create(client, playlist_id, kind="PLAYLIST_PLAN", cost_cap_aud="0.50").json()
+    assert (created["plan"], created["cost_aud"]) == (None, "0")
+    advance(created["id"], "PROCESSING")
+    old, new = (PlanTrack(str(uuid.uuid4()), t, None, 60, "APPROVED") for t in ("Old", "New"))
+    output = plan_output(
+        brief=Brief("Night", None, ("lofi",), None, 1800),
+        library=[old, new],
+        current=[old],
+        track_ids=[new.id],
+        summary="Because.",
+        provider="fake",
+    )
+    with Session(engine) as db, db.begin():
+        job = lock_job(db, uuid.UUID(created["id"]))
+        for attempt, status in enumerate(("FAILED", "COMPLETED"), start=1):
+            db.add(
+                JobStage(
+                    workspace_id=job.workspace_id,
+                    job_id=job.id,
+                    stage="plan",
+                    attempt=attempt,
+                    status=status,
+                    finished_at=utc_now(),
+                    cost_aud="0.10",
+                    output=output if status == "COMPLETED" else None,
+                )
+            )
+    advance(created["id"], "PENDING_REVIEW")
+    job = client.get(f"{API}/jobs/{created['id']}").json()
+    assert float(job["cost_aud"]) == 0.2
+    assert [(t["title"], t["is_new"]) for t in job["plan"]["tracks"]] == [("New", True)]
+    assert [t["title"] for t in job["plan"]["removed"]] == ["Old"]
+    assert (job["plan"]["known_seconds"], job["plan"]["target_seconds"]) == (60, 1800)
+
+
+def test_a_kind_that_cannot_run_yet_is_refused(client, playlist_id, monkeypatch):
+    monkeypatch.delitem(PIPELINES, "PLAYLIST_PLAN")
     response = _create(client, playlist_id, kind="PLAYLIST_PLAN")
     assert response.status_code == 409
     assert "not available yet" in response.json()["detail"]

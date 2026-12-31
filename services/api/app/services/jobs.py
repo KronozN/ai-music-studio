@@ -1,6 +1,7 @@
 """Creating and steering jobs. The worker finds saved jobs by itself (ADR-0022), so nothing
 here talks to the queue."""
 
+from decimal import Decimal
 from uuid import UUID
 
 from ams_core.jobs import (
@@ -19,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
 from app.repositories import jobs as repo
-from app.schemas import JobCreate, JobDetail, JobStageRead, JobStepRead
+from app.schemas import JobCreate, JobDetail, JobStageRead, JobStepRead, PlaylistPlanRead
 from app.services.errors import Conflict
 
 
@@ -30,6 +31,13 @@ def _step_status(job: ProductionJob, gate: bool, last: JobStage | None) -> str:
     if gate:
         return (last.output or {}).get("decision", last.status)
     return last.status
+
+
+def _plan(job: ProductionJob) -> PlaylistPlanRead | None:
+    for stage in job.stages:
+        if stage.stage == "plan" and stage.status == StageStatus.COMPLETED.value:
+            return PlaylistPlanRead.model_validate(stage.output)
+    return None
 
 
 def detail(job: ProductionJob) -> JobDetail:
@@ -51,6 +59,7 @@ def detail(job: ProductionJob) -> JobDetail:
         kind=job.kind,
         status=job.status,
         cost_cap_aud=job.cost_cap_aud,
+        cost_aud=sum((s.cost_aud for s in job.stages), Decimal(0)),
         error=job.error,
         requested_by=job.requested_by,
         created_at=job.created_at,
@@ -58,6 +67,7 @@ def detail(job: ProductionJob) -> JobDetail:
         finished_at=job.finished_at,
         steps=steps,
         stages=[JobStageRead.model_validate(s) for s in job.stages],
+        plan=_plan(job),
     )
 
 
