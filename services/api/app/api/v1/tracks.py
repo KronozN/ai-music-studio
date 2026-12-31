@@ -11,7 +11,14 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import CanEdit, CanRead, CanReview, RequestContext, get_evidence_storage
+from app.api.deps import (
+    CanEdit,
+    CanRead,
+    CanReview,
+    RequestContext,
+    get_evidence_storage,
+    get_media_storage,
+)
 from app.db import get_db
 from app.repositories import tracks as repo
 from app.schemas import (
@@ -25,6 +32,7 @@ from app.schemas import (
     TrackUpdate,
 )
 from app.schemas.tracks import validate_reference
+from app.services import audio_files
 from app.services import rights as svc
 from app.services.errors import Unavailable
 from app.services.storage import EvidenceStorage, StorageError
@@ -91,6 +99,59 @@ def add_evidence(track_id: UUID, payload: EvidenceCreate, db: DbSession, ctx: Ca
 
 logger = logging.getLogger(__name__)
 Storage = Annotated[EvidenceStorage, Depends(get_evidence_storage)]
+MediaStorage = Annotated[EvidenceStorage, Depends(get_media_storage)]
+
+
+@router.post("/{track_id}/audio", response_model=TrackDetail, status_code=status.HTTP_201_CREATED)
+def add_audio(
+    track_id: UUID,
+    db: DbSession,
+    ctx: CanEdit,
+    storage: MediaStorage,
+    file: Annotated[UploadFile, File()],
+):
+    track = _get_or_404(db, ctx, track_id)
+    content = file.file.read(audio_files.MAX_BYTES + 1)
+    try:
+        checked = audio_files.check_audio(file.filename or "", content)
+    except audio_files.AudioFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _detail(
+        svc.add_audio(db, track, storage, checked=checked, content=content, actor=ctx.user)
+    )
+
+
+@router.get(
+    "/{track_id}/audio/{audio_id}",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "One of the track's audio files, current or replaced.",
+            "content": {"audio/*": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
+def get_audio(track_id: UUID, audio_id: int, db: DbSession, ctx: CanRead, storage: MediaStorage):
+    track = _get_or_404(db, ctx, track_id)
+    audio = next((a for a in track.audio_files if a.id == audio_id), None)
+    # Defence in depth: only ever serve a file stored under this workspace and track.
+    if audio is None or not audio.storage_path.startswith(f"audio/{ctx.workspace_id}/{track_id}/"):
+        raise HTTPException(status_code=404, detail="Audio file not found")
+    db.commit()  # give the connection back: a slow transfer must not hold it
+    try:
+        content = storage.get(audio.storage_path)
+    except StorageError as exc:
+        logger.error("Audio download failed for track %s: %s", track_id, exc)
+        raise Unavailable("The file could not be retrieved. Try again.") from exc
+    return Response(
+        content=content,
+        media_type=audio.content_type,
+        headers={
+            "Content-Disposition": _attachment(audio.file_name),
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.post(
@@ -186,7 +247,9 @@ def submit_for_review(track_id: UUID, db: DbSession, ctx: CanEdit):
 @router.post("/{track_id}/rights/decision", response_model=TrackDetail)
 def decide(track_id: UUID, payload: DecisionRequest, db: DbSession, ctx: CanReview):
     track = _get_or_404(db, ctx, track_id)
-    return _detail(svc.decide(db, track, payload.decision, ctx.user, payload.comments))
+    return _detail(
+        svc.decide(db, track, payload.decision, ctx.user, payload.comments, payload.audio_id)
+    )
 
 
 @router.post("/{track_id}/rights/revoke", response_model=TrackDetail)

@@ -2,7 +2,18 @@ import uuid
 from datetime import date, datetime
 
 from ams_core.licences import earliest_expiry
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Integer,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ams_db.base import Base
@@ -33,7 +44,19 @@ class Track(Base):
     approvals: Mapped[list["Approval"]] = relationship(
         order_by="Approval.id", cascade="all, delete-orphan", lazy="selectin"
     )
+    audio_files: Mapped[list["MediaAsset"]] = relationship(
+        order_by="MediaAsset.id", lazy="selectin"
+    )
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("workspaces.id"))
+
+    @property
+    def audio(self) -> "MediaAsset | None":
+        """The current audio file: the newest one."""
+        return self.audio_files[-1] if self.audio_files else None
+
+    @property
+    def has_audio(self) -> bool:
+        return bool(self.audio_files)
 
     @property
     def effective_rights_status(self) -> str:
@@ -125,4 +148,26 @@ class Approval(Base):
     decided_by_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     comments: Mapped[str | None] = mapped_column(Text, nullable=True)
     self_approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class MediaAsset(Base):
+    """One audio file of a track (ADR-0025). Append-only; the newest one is current."""
+
+    __tablename__ = "media_assets"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid)
+    track_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tracks.id"))
+    kind: Mapped[str] = mapped_column(String(20), default="AUDIO")
+    storage_path: Mapped[str] = mapped_column(String(500))
+    file_name: Mapped[str] = mapped_column(String(120))
+    content_type: Mapped[str] = mapped_column(String(100))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(String(64))
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    sample_rate: Mapped[int] = mapped_column(Integer)
+    channels: Mapped[int] = mapped_column(Integer)
+    added_by: Mapped[str] = mapped_column(String(120))
+    added_by_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

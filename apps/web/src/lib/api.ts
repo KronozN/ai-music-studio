@@ -28,6 +28,7 @@ export type RightsBasis = Schemas["RightsBasis"];
 export type EvidenceKind = Schemas["EvidenceKind"];
 export type TrackSummary = Schemas["TrackRead"];
 export type TrackCreate = Schemas["TrackCreate"];
+export type TrackAudio = Schemas["AudioRead"];
 export type Licence = Schemas["LicenceRead"];
 export type LicenceScope = Schemas["LicenceScope"];
 export type LicenceUpdate = Schemas["LicenceUpdate"];
@@ -56,6 +57,8 @@ export type EvidenceFileUpload = Omit<
 
 // Mirrors MAX_BYTES in ams_core.evidence_files.
 export const MAX_EVIDENCE_FILE_BYTES = 10 * 1024 * 1024;
+// Mirrors MAX_BYTES in app.services.audio_files.
+export const MAX_AUDIO_FILE_BYTES = 50 * 1024 * 1024;
 
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await createClient().auth.getSession();
@@ -179,6 +182,20 @@ export const api = {
   getTrack: (id: string) => request<TrackDetail>(`/tracks/${id}`),
   setTrackLength: (id: string, seconds: number) =>
     request<TrackDetail>(`/tracks/${id}`, json("PATCH", { duration_seconds: seconds })),
+  addAudio: (id: string, file: File) => {
+    const form = new FormData();
+    form.set("file", file, file.name);
+    return request<TrackDetail>(
+      `/tracks/${id}/audio`,
+      { method: "POST", body: form },
+      { timeoutMs: transferTimeoutMs(file.size) },
+    );
+  },
+  getAudio: (id: string, audioId: number, sizeBytes: number) =>
+    request<Blob>(`/tracks/${id}/audio/${audioId}`, undefined, {
+      as: "blob",
+      timeoutMs: transferTimeoutMs(sizeBytes),
+    }),
   createTrack: (payload: TrackCreate) =>
     request<TrackSummary>("/tracks", json("POST", payload)),
   updateLicence: (id: string, scope: LicenceScope, payload: LicenceUpdate) =>
@@ -209,8 +226,16 @@ export const api = {
     }),
   submitRights: (id: string) =>
     request<TrackDetail>(`/tracks/${id}/rights/submit`, json("POST")),
-  decideRights: (id: string, decision: "APPROVED" | "REJECTED", comments: string | null) =>
-    request<TrackDetail>(`/tracks/${id}/rights/decision`, json("POST", { decision, comments })),
+  decideRights: (
+    id: string,
+    decision: "APPROVED" | "REJECTED",
+    comments: string | null,
+    audioId: number | null,
+  ) =>
+    request<TrackDetail>(
+      `/tracks/${id}/rights/decision`,
+      json("POST", { decision, comments, audio_id: audioId }),
+    ),
   revokeRights: (id: string, reason: string) =>
     request<TrackDetail>(`/tracks/${id}/rights/revoke`, json("POST", { reason })),
 

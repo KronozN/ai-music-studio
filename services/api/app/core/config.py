@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_service_role_key: str | None = None
     evidence_bucket: str = "license-evidence"
+    media_bucket: str = "media"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

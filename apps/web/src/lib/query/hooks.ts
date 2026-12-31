@@ -16,6 +16,7 @@ import {
   type PlaylistTrack,
   type Readiness,
   type RenderRequest,
+  type TrackAudio,
   type TrackCreate,
   type TrackDetail,
   type TrackSummary,
@@ -218,6 +219,11 @@ function useTrackMutation<TVariables>(
       queryClient.setQueryData(queryKeys.track(id), track);
       return queryClient.invalidateQueries({ queryKey: queryKeys.tracks, exact: true });
     },
+    onError: (error) => {
+      // 409 means the track has changed since it was loaded, so show how it is now.
+      if (error.status !== 409) return;
+      return queryClient.invalidateQueries({ queryKey: queryKeys.track(id), exact: true });
+    },
   });
 }
 
@@ -250,6 +256,17 @@ export const useAddEvidence = (id: string) =>
 export const useAddEvidenceFile = (id: string) =>
   useTrackMutation<EvidenceFileUpload>(id, (input) => api.addEvidenceFile(id, input));
 
+export const useAddAudio = (id: string) =>
+  useTrackMutation<File>(id, (file) => api.addAudio(id, file));
+
+/** Fetches the audio only when someone wants to listen: a file can be 50 MB. */
+export function useLoadAudio(trackId: string, audio: TrackAudio) {
+  return useMutation<Blob, ApiError, void>({
+    mutationFn: () => api.getAudio(trackId, audio.id, audio.size_bytes),
+    gcTime: 0, // the player keeps its own copy
+  });
+}
+
 /** Saves the file to the person's device. It changes nothing on the track, so it never locks it. */
 export function useDownloadEvidenceFile(trackId: string) {
   return useMutation<void, ApiError, Evidence>({
@@ -264,10 +281,11 @@ export const useSubmitRights = (id: string) =>
   useTrackMutation<void>(id, () => api.submitRights(id));
 
 export const useDecideRights = (id: string) =>
-  useTrackMutation<{ decision: "APPROVED" | "REJECTED"; comments: string | null }>(
-    id,
-    ({ decision, comments }) => api.decideRights(id, decision, comments),
-  );
+  useTrackMutation<{
+    decision: "APPROVED" | "REJECTED";
+    comments: string | null;
+    audioId: number | null;
+  }>(id, ({ decision, comments, audioId }) => api.decideRights(id, decision, comments, audioId));
 
 export const useRevokeRights = (id: string) =>
   useTrackMutation<string>(id, (reason) => api.revokeRights(id, reason));

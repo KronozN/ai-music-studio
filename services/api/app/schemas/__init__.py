@@ -19,6 +19,7 @@ from app.schemas.rendering import (
 )
 from app.schemas.tracks import (
     ApprovalRead,
+    AudioRead,
     DecisionRequest,
     EventRead,
     EvidenceCreate,
@@ -34,6 +35,7 @@ from app.schemas.tracks import (
 
 __all__ = [
     "ApprovalRead",
+    "AudioRead",
     "Blocker",
     "DecisionRequest",
     "EventRead",

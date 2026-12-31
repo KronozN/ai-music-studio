@@ -50,6 +50,22 @@ class TrackRead(BaseModel):
     duration_seconds: int | None
     rights_status: RightsStatus
     effective_rights_status: str
+    has_audio: bool
+    created_at: UtcDatetime
+
+
+class AudioRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    file_name: str
+    content_type: str
+    size_bytes: int
+    sha256: str
+    duration_ms: int
+    sample_rate: int
+    channels: int
+    added_by: str
     created_at: UtcDatetime
 
 
@@ -208,6 +224,7 @@ class ApprovalRead(BaseModel):
 
 
 class TrackDetail(TrackRead):
+    audio: AudioRead | None
     licences: list[LicenceRead]
     evidence: list[EvidenceRead]
     events: list[EventRead]
@@ -217,6 +234,7 @@ class TrackDetail(TrackRead):
 
 class DecisionRequest(BaseModel):
     decision: Literal["APPROVED", "REJECTED"]
+    audio_id: int | None = None  # the audio that was reviewed; needed if the track has any
     comments: str | None = Field(default=None, max_length=2000)
 
     @model_validator(mode="after")

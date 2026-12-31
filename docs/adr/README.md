@@ -28,3 +28,4 @@ One file per decision. Change a decision by adding a new ADR that supersedes the
 | [0022](0022-worker-dispatch-and-leases.md) | Worker dispatch from Postgres, with stage leases | Accepted |
 | [0023](0023-playlist-planner.md) | Playlist planner with replaceable providers | Accepted |
 | [0024](0024-qwen-through-hugging-face.md) | Qwen3.8 27B through Hugging Face | Accepted |
+| [0025](0025-track-audio-files.md) | Audio files for tracks | Accepted |

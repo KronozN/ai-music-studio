@@ -5,12 +5,20 @@ from ams_core.enums import EvidenceKind, RightsStatus
 from ams_core.evidence_files import CheckedFile, storage_path
 from ams_core.licences import EvidenceCoverage, LicenceScope
 from ams_core.rights_rules import unmet_requirements
-from ams_db.models import Approval, LicenseEvidence, MusicLicense, RightsEvent, Track
+from ams_db.models import (
+    Approval,
+    LicenseEvidence,
+    MediaAsset,
+    MusicLicense,
+    RightsEvent,
+    Track,
+)
 from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
 from app.schemas import EvidenceCreate, LicenceUpdate, TrackCreate
 from app.services import workspaces
+from app.services.audio_files import EXTENSIONS, CheckedAudio
 from app.services.errors import Conflict, PermissionDenied, Unavailable
 from app.services.storage import EvidenceStorage, StorageError
 
@@ -57,6 +65,16 @@ def _log(track: Track, event: str, actor: AuthUser, comments: str | None) -> Non
     _record(track, event, track.rights_status, track.rights_status, actor, comments)
 
 
+def _record_edit(track: Track, event: str, actor: AuthUser, note: str) -> None:
+    """A change to what was reviewed: an approval no longer holds, and a rejection reopens."""
+    if track.rights_status == RightsStatus.APPROVED.value:
+        _transition(track, RightsStatus.PENDING_REVIEW, "INVALIDATED_BY_EDIT", actor, note)
+    elif track.rights_status == RightsStatus.REJECTED.value:
+        _transition(track, RightsStatus.PENDING, "REOPENED_BY_EDIT", actor, note)
+    else:
+        _log(track, event, actor, note)
+
+
 def _decision(
     track: Track,
     decision: str,
@@ -76,11 +94,19 @@ def _decision(
     )
 
 
-def _latest_submitter_id(track: Track) -> UUID | None:
+_CHANGES = {"RIGHTS_EDITED", "AUDIO_ADDED", "INVALIDATED_BY_EDIT"}
+
+
+def _contributor_ids(track: Track) -> set[UUID | None]:
+    """Who made what is now under review: the last submitter, and anyone who edited it since."""
+    people: set[UUID | None] = set()
     for event in reversed(track.events):
         if event.event == "SUBMITTED":
-            return event.actor_id
-    return None
+            people.add(event.actor_id)
+            break
+        if event.event in _CHANGES:
+            people.add(event.actor_id)
+    return people
 
 
 def _new_licence(workspace_id: UUID, scope: LicenceScope) -> MusicLicense:
@@ -121,6 +147,9 @@ def create_track(db: Session, workspace_id: UUID, data: TrackCreate, actor: Auth
 
 
 def set_length(db: Session, track: Track, seconds: int) -> Track:
+    db.refresh(track, with_for_update=True)  # an upload may have just finished
+    if track.has_audio:
+        raise Conflict("This track's length comes from its audio file.")
     track.duration_seconds = seconds
     db.commit()
     db.refresh(track)
@@ -142,12 +171,7 @@ def update_licence(
         setattr(licence, key, values[key])
 
     note = f"{scope.value.title()} licence changed: {', '.join(changed)}"
-    if track.rights_status == RightsStatus.APPROVED.value:
-        _transition(track, RightsStatus.PENDING_REVIEW, "INVALIDATED_BY_EDIT", actor, note)
-    elif track.rights_status == RightsStatus.REJECTED.value:
-        _transition(track, RightsStatus.PENDING, "REOPENED_BY_EDIT", actor, note)
-    else:
-        _log(track, "RIGHTS_EDITED", actor, note)
+    _record_edit(track, "RIGHTS_EDITED", actor, note)
 
     db.commit()
     db.refresh(track)
@@ -181,7 +205,7 @@ def _discard(storage: EvidenceStorage, path: str) -> None:
     try:
         storage.delete(path)
     except Exception:
-        logger.warning("Could not remove orphaned evidence object %s", path, exc_info=True)
+        logger.warning("Could not remove orphaned object %s", path, exc_info=True)
 
 
 def _rollback_quietly(db: Session) -> None:
@@ -189,7 +213,7 @@ def _rollback_quietly(db: Session) -> None:
     try:
         db.rollback()
     except Exception:
-        logger.warning("Rollback failed while undoing an evidence upload", exc_info=True)
+        logger.warning("Rollback failed while undoing an upload", exc_info=True)
 
 
 def add_evidence_file(
@@ -256,6 +280,69 @@ def add_evidence_file(
     return track
 
 
+def add_audio(
+    db: Session,
+    track: Track,
+    storage: EvidenceStorage,
+    *,
+    checked: CheckedAudio,
+    content: bytes,
+    actor: AuthUser,
+) -> Track:
+    """Store a new current audio file. Rights are approved for a recording, so it needs a review."""
+    if track.audio and track.audio.sha256 == checked.sha256:
+        return track  # the same file must not invalidate an approval
+
+    path = f"audio/{track.workspace_id}/{track.id}/{uuid4()}{EXTENSIONS[checked.content_type]}"
+    db.commit()  # give the connection back: a slow transfer must not hold it
+    try:
+        storage.put(path, content, checked.content_type)
+    except StorageError as exc:
+        _discard(storage, path)
+        raise Unavailable("The file could not be stored. Try again.") from exc
+
+    try:
+        # The upload can take minutes. Read the status again, so that an approval given
+        # meanwhile does not cover a file its reviewer never heard.
+        db.refresh(track, with_for_update=True)
+        if track.audio and track.audio.sha256 == checked.sha256:
+            db.commit()  # the same file arrived twice at once; the other upload won
+            _discard(storage, path)
+            return track
+        track.audio_files.append(
+            MediaAsset(
+                workspace_id=track.workspace_id,
+                storage_path=path,
+                file_name=checked.file_name,
+                content_type=checked.content_type,
+                size_bytes=checked.size_bytes,
+                sha256=checked.sha256,
+                duration_ms=checked.duration_ms,
+                sample_rate=checked.sample_rate,
+                channels=checked.channels,
+                added_by=actor.label,
+                added_by_id=actor.id,
+            )
+        )
+        track.duration_seconds = max(1, round(checked.duration_ms / 1000))
+        _record_edit(track, "AUDIO_ADDED", actor, f"Audio file: {checked.file_name}")
+        db.flush()
+    except Exception:
+        _rollback_quietly(db)
+        _discard(storage, path)
+        raise
+
+    try:
+        db.commit()
+    except Exception:
+        # As for evidence: the row may have been saved, so keep the file.
+        _rollback_quietly(db)
+        logger.exception("Audio commit outcome unknown; keeping stored object %s", path)
+        raise
+    db.refresh(track)
+    return track
+
+
 def submit_for_review(db: Session, track: Track, actor: AuthUser) -> Track:
     if track.rights_status != RightsStatus.PENDING.value:
         raise Conflict(
@@ -271,22 +358,31 @@ def submit_for_review(db: Session, track: Track, actor: AuthUser) -> Track:
 
 
 def decide(
-    db: Session, track: Track, decision: str, actor: AuthUser, comments: str | None
+    db: Session,
+    track: Track,
+    decision: str,
+    actor: AuthUser,
+    comments: str | None,
+    audio_id: int | None = None,
 ) -> Track:
+    """audio_id names the recording the reviewer had in front of them."""
+    db.refresh(track, with_for_update=True)
     if track.rights_status != RightsStatus.PENDING_REVIEW.value:
         raise Conflict(
             f"Only tracks in PENDING_REVIEW can be decided (current: {track.rights_status})."
         )
 
-    submitter_id = _latest_submitter_id(track)
-    self_review = submitter_id is not None and submitter_id == actor.id
+    if audio_id != (track.audio.id if track.audio else None):
+        raise Conflict("The audio changed after you opened this track. Listen again, then decide.")
+
+    self_review = actor.id in _contributor_ids(track)
 
     if decision == RightsStatus.APPROVED.value:
-        # Four eyes: with other members present, the submitter cannot approve their own work.
+        # Four eyes: with other members present, nobody can approve their own work.
         # In a solo workspace it is allowed, but recorded as self-approved.
         if self_review and workspaces.member_count(db, track.workspace_id) > 1:
             raise PermissionDenied(
-                "You submitted this track for review, so a different reviewer must approve it."
+                "You submitted or changed this track, so a different reviewer must approve it."
             )
         unmet = unmet_requirements(track)
         if unmet:
