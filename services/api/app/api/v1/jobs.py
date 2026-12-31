@@ -9,7 +9,7 @@ from app.api.deps import CanEdit, CanRead
 from app.db import get_db
 from app.repositories import jobs as repo
 from app.repositories import playlists as playlists_repo
-from app.schemas import JobCreate, JobDecision, JobDetail, JobRead
+from app.schemas import JobCreate, JobDecision, JobDetail
 from app.services import jobs as svc
 
 router = APIRouter(tags=["jobs"])
@@ -24,10 +24,10 @@ def _playlist_or_404(db: Session, workspace_id: UUID, playlist_id: UUID):
     return playlist
 
 
-def _found(job: ProductionJob | None) -> ProductionJob:
+def _found(job: ProductionJob | None) -> JobDetail:
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    return job
+    return svc.detail(job)
 
 
 @router.post(
@@ -39,13 +39,14 @@ def create_job(
     playlist_id: UUID, payload: JobCreate, key: IdempotencyKey, db: DbSession, ctx: CanEdit
 ):
     playlist = _playlist_or_404(db, ctx.workspace_id, playlist_id)
-    return svc.create(db, playlist, payload, key, ctx.user)
+    return svc.detail(svc.create(db, playlist, payload, key, ctx.user))
 
 
-@router.get("/playlists/{playlist_id}/jobs", response_model=list[JobRead])
+@router.get("/playlists/{playlist_id}/jobs", response_model=list[JobDetail])
 def list_jobs(playlist_id: UUID, db: DbSession, ctx: CanRead):
     _playlist_or_404(db, ctx.workspace_id, playlist_id)
-    return repo.list_for_playlist(db, ctx.workspace_id, playlist_id)
+    jobs = repo.list_for_playlist(db, ctx.workspace_id, playlist_id)
+    return [svc.detail(job) for job in jobs]
 
 
 @router.get("/jobs/{job_id}", response_model=JobDetail)

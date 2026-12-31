@@ -493,6 +493,13 @@
           "status": {
             "$ref": "#/components/schemas/JobStatus"
           },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/JobStepRead"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -510,6 +517,7 @@
           "created_at",
           "updated_at",
           "finished_at",
+          "steps",
           "stages"
         ],
         "title": "JobDetail",
@@ -522,81 +530,6 @@
         ],
         "title": "JobKind",
         "type": "string"
-      },
-      "JobRead": {
-        "properties": {
-          "cost_cap_aud": {
-            "title": "Cost Cap Aud",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "finished_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Finished At"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/JobKind"
-          },
-          "playlist_id": {
-            "format": "uuid",
-            "title": "Playlist Id",
-            "type": "string"
-          },
-          "requested_by": {
-            "title": "Requested By",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/JobStatus"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "playlist_id",
-          "kind",
-          "status",
-          "cost_cap_aud",
-          "error",
-          "requested_by",
-          "created_at",
-          "updated_at",
-          "finished_at"
-        ],
-        "title": "JobRead",
-        "type": "object"
       },
       "JobStageRead": {
         "properties": {
@@ -665,6 +598,45 @@
         ],
         "title": "JobStatus",
         "type": "string"
+      },
+      "JobStepRead": {
+        "description": "One step of the job's pipeline, including steps that have not started.",
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "gate": {
+            "title": "Gate",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "NOT_STARTED",
+              "WAITING",
+              "PROCESSING",
+              "COMPLETED",
+              "APPROVED",
+              "REJECTED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "gate",
+          "status",
+          "attempts"
+        ],
+        "title": "JobStepRead",
+        "type": "object"
       },
       "LicenceRead": {
         "properties": {
@@ -2354,7 +2326,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/JobRead"
+                    "$ref": "#/components/schemas/JobDetail"
                   },
                   "title": "Response List Jobs Api V1 Playlists  Playlist Id  Jobs Get",
                   "type": "array"

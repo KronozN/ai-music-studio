@@ -1,5 +1,5 @@
 from app.schemas.common import UtcDatetime
-from app.schemas.jobs import JobCreate, JobDecision, JobDetail, JobRead, JobStageRead
+from app.schemas.jobs import JobCreate, JobDecision, JobDetail, JobStageRead, JobStepRead
 from app.schemas.me import MeResponse, UserInfo, WorkspaceInfo
 from app.schemas.playlists import PlaylistCreate, PlaylistRead
 from app.schemas.rendering import (
@@ -34,8 +34,8 @@ __all__ = [
     "JobCreate",
     "JobDecision",
     "JobDetail",
-    "JobRead",
     "JobStageRead",
+    "JobStepRead",
     "LicenceRead",
     "LicenceUpdate",
     "MeResponse",
