@@ -125,16 +125,12 @@ def test_cleanup_still_runs_when_the_rollback_itself_fails(client, track_id, sto
     monkeypatch.setattr("app.services.rights._log", failing_log)
     monkeypatch.setattr(Session, "rollback", failing_rollback)
 
-    # Failure path
     with pytest.raises(ValueError) as exc_info:
         _upload(client, track_id)
+    assert "db boom" in str(exc_info.value)
     assert "rollback failed" not in str(exc_info.value).lower()
     assert not storage.objects
 
-    # Success path (separate test)
-    response = _upload(client, track_id)
-    assert response.status_code == 200
-    assert storage.objects
 
 def test_a_storage_failure_stores_nothing_and_reports_503(client, track_id, storage):
     storage.fail_put = True
