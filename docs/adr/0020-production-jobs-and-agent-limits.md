@@ -1,6 +1,6 @@
 # ADR-0020: Production jobs, stages and limits on agents
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-31
 
 ## Context

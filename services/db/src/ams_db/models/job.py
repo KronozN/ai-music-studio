@@ -14,7 +14,7 @@ from sqlalchemy import (
     Uuid,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ams_db.base import Base
 from ams_db.models.common import utc_now
@@ -38,6 +38,9 @@ class ProductionJob(Base):
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retries: Mapped[int] = mapped_column(Integer, default=0)
+
+    stages: Mapped[list["JobStage"]] = relationship(order_by="JobStage.id", lazy="selectin")
 
 
 class JobStage(Base):
@@ -54,3 +57,6 @@ class JobStage(Base):
     cost_aud: Mapped[Decimal] = mapped_column(Numeric(12, 6), default=Decimal(0))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

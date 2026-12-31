@@ -55,6 +55,7 @@ def job(client, save):
 
 def _stage(job, **fields):
     values = {"workspace_id": job.workspace_id, "job_id": job.id, "stage": "plan", "attempt": 1}
+    values["lease_expires_at"] = utc_now()
     return JobStage(**{**values, **fields})
 
 
@@ -114,6 +115,11 @@ def test_a_running_or_completed_stage_cannot_be_started_again(job, save, first):
     save(_stage(parent, status=first, finished_at=utc_now() if first == "COMPLETED" else None))
     with pytest.raises(IntegrityError, match="ux_job_stages_live"):
         save(_stage(parent, attempt=2))
+
+
+def test_a_running_stage_must_hold_a_lease(job, save):
+    with pytest.raises(IntegrityError, match="job_stages_lease_chk"):
+        save(_stage(job(), lease_expires_at=None))
 
 
 def test_a_failed_stage_can_be_tried_again_under_a_new_attempt(job, save, engine):

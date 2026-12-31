@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-AI Music Studio: a platform for building music playlists, tracking track-level rights/provenance, rendering long-form videos and preparing YouTube uploads, with human approval gates. The README describes the full target design (LangGraph agents, Celery workers, FFmpeg rendering, YouTube upload); much of it is **not built yet**. What exists today: the Next.js web app, the FastAPI API (playlists, tracks, rights review, render readiness, workspaces/roles), and the shared `ams_core` and `ams_db` Python packages. There is no `services/worker` yet, and the README's repository tree is aspirational.
+AI Music Studio: a platform for building music playlists, tracking track-level rights/provenance, rendering long-form videos and preparing YouTube uploads, with human approval gates. The README describes the full target design (LangGraph agents, Celery workers, FFmpeg rendering, YouTube upload); much of it is **not built yet**. What exists today: the Next.js web app, the FastAPI API (playlists, tracks, rights review, render readiness, workspaces/roles, jobs), the Celery worker (job pipeline only, no agents yet), and the shared `ams_core` and `ams_db` Python packages. The README's repository tree is aspirational.
 
 Architecture decisions are recorded in `docs/adr/` (index in `docs/adr/README.md`). Read the relevant ADR before changing auth, tenancy, status vocabularies, migrations or the frontend data layer. Change a decision by adding a superseding ADR, never by rewriting an old one.
 
@@ -15,8 +15,8 @@ Run from the repository root unless noted. Postgres runs on **localhost:5433** (
 ```bash
 pnpm infra:up            # start Postgres + Redis (docker compose, infrastructure/docker/)
 pnpm infra:down          # stop, keep data;  pnpm infra:reset deletes local data
-pnpm dev:all             # infra + web (3000) + API (8000)
-pnpm dev                 # web only;  pnpm dev:api  API only
+pnpm dev:all             # infra + web (3000) + API (8000) + worker
+pnpm dev                 # web only;  pnpm dev:api  API only;  pnpm dev:worker  worker only
 pnpm db:migrate          # apply infrastructure/migrations/*.sql
 
 pnpm lint                # all JS workspaces
@@ -29,7 +29,7 @@ pnpm --filter web exec vitest run -t "test name"             # by name
 pnpm types:generate      # regenerate packages/shared-types from the API's OpenAPI schema
 ```
 
-Python (uv workspace, members `services/api`, `services/core` and `services/db`):
+Python (uv workspace, members `services/api`, `services/core`, `services/db` and `services/worker`):
 
 ```bash
 cd services/api
@@ -38,6 +38,7 @@ uv run ruff check --config ./pyproject.toml --force-exclude
 uv run pytest -q                                   # API tests (needs Postgres: pnpm infra:up)
 uv run pytest tests/test_rights_and_rendering.py::test_name -q
 uv run pytest ../core/tests -q                     # ams_core tests
+uv run --directory ../worker pytest -q             # worker tests (own database, ams_worker_test)
 ```
 
 API tests drop and recreate a database named `ams_test` (`TEST_DATABASE_URL`, default on port 5433), apply all migrations, and truncate tables between tests. JWTs are signed with a test key generated for each session; tests never touch real Supabase.
@@ -51,6 +52,7 @@ Env files: copy `.env.example` into `apps/web/.env.local` and `services/api/.env
 - `services/api`: FastAPI with SQLAlchemy 2 and psycopg. Routes live in `app/api/v1/` → services (`app/services/`) → repositories → models (in `ams_db`). Routes stay thin; business rules go in services.
 - `services/core` (`ams_core`): pure-Python domain rules shared by the API and the future worker: enums (status vocabularies, roles, source types), `permissions.py` (role → permission map, fails closed for unknown roles), and `rights_rules.unmet_requirements()` (the deterministic rights checklist). Keep it free of ORM and web imports.
 - `services/db` (`ams_db`): the SQLAlchemy base and all models, shared by the API and the future worker (ADR-0021). It must never import the API or a web framework.
+- `services/worker` (`ams_worker`): Celery app and `runner.py`, which runs jobs step by step (ADR-0022). Postgres holds all job state; the API never talks to the queue. Pipelines are defined in `ams_core.jobs.PIPELINES` and step code in `handlers.py`. Handlers must be safe to repeat. The worker does not auto-reload: restart it after a change.
 - `packages/shared-types`: **generated** TypeScript types (`openapi.json` → `src/schema.d.ts`). Never edit by hand.
 - `infrastructure/migrations`: SQL is the schema source of truth (ADR-0001).
 
