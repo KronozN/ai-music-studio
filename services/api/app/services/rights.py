@@ -177,6 +177,14 @@ def _discard(storage: EvidenceStorage, path: str) -> None:
         logger.warning("Could not remove orphaned evidence object %s", path, exc_info=True)
 
 
+def _rollback_quietly(db: Session) -> None:
+    """Roll back without letting a second failure hide the original error."""
+    try:
+        db.rollback()
+    except Exception:
+        logger.warning("Rollback failed while undoing an evidence upload", exc_info=True)
+
+
 def add_evidence_file(
     db: Session,
     track: Track,
@@ -223,13 +231,19 @@ def add_evidence_file(
             actor,
             f"{applies_to.value} / {kind.value}: {description} (file: {checked.file_name})",
         )
+        db.flush()  # surface rejected rows here, while nothing can have been committed
+    except Exception:
+        _rollback_quietly(db)
+        _discard(storage, path)
+        raise
+
+    try:
         db.commit()
     except Exception:
-        try:
-            db.rollback()
-        except Exception:
-            logger.warning("Rollback failed while undoing an evidence upload", exc_info=True)
-        _discard(storage, path)
+        # The commit may have succeeded even though its reply was lost. Keep the file:
+        # an unused object is recoverable, but a saved row without its file is not.
+        _rollback_quietly(db)
+        logger.exception("Evidence commit outcome unknown; keeping stored object %s", path)
         raise
     db.refresh(track)
     return track
