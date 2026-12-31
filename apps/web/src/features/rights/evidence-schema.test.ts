@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_EVIDENCE_FILE_BYTES, evidenceFormSchema, toEvidenceCreate } from "../rights/evidence-schema";
+import { MAX_EVIDENCE_FILE_BYTES } from "@/lib/api";
+import { evidenceFormSchema, toEvidenceCreate } from "../rights/evidence-schema";
 
 const base = {
   applies_to: "COMPOSITION",

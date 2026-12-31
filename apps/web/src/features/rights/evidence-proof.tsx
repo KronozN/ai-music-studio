@@ -1,10 +1,8 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-
 import { Button } from "@/components/ui/button";
-import { api, type Evidence } from "@/lib/api";
-import { saveBlob } from "@/lib/download";
+import type { Evidence } from "@/lib/api";
+import { useDownloadEvidenceFile } from "@/lib/query/hooks";
 
 // Only real http(s) addresses become links. Anything else is shown as text, so a
 // stored "javascript:" value can never run when someone clicks it.
@@ -19,17 +17,13 @@ export function isHttpUrl(value: string): boolean {
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  const kb = Math.round(bytes / 1024);
+  if (kb < 1024) return `${kb} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function EvidenceProof({ trackId, item }: { trackId: string; item: Evidence }) {
-  const download = useMutation({
-    mutationFn: async () => {
-      const blob = await api.downloadEvidenceFile(trackId, item.id);
-      saveBlob(blob, item.file_name ?? "evidence");
-    },
-  });
+  const download = useDownloadEvidenceFile(trackId);
 
   const reference = item.reference?.trim() ?? "";
   if (!reference && !item.file_name) return null;
@@ -61,7 +55,7 @@ export function EvidenceProof({ trackId, item }: { trackId: string; item: Eviden
             disabled={download.isPending}
             onClick={() => {
               download.reset(); // a retry never shows the previous error
-              download.mutate();
+              download.mutate(item);
             }}
           >
             {download.isPending ? "Downloading…" : "Download"}

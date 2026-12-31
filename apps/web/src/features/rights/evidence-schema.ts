@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { EvidenceCreate, EvidenceFileUpload } from "@/lib/api";
+import { MAX_EVIDENCE_FILE_BYTES, type EvidenceCreate, type EvidenceFileUpload } from "@/lib/api";
 
 export const EVIDENCE_COVERAGE = ["BOTH", "COMPOSITION", "RECORDING"] as const;
 export const EVIDENCE_KINDS = [
@@ -14,9 +14,6 @@ export const EVIDENCE_KINDS = [
 
 // "" is the unselected state of the "Covers" dropdown: coverage must be a deliberate choice.
 const COVERAGE_CHOICES = ["", ...EVIDENCE_COVERAGE] as const;
-
-// Mirrors MAX_BYTES in ams_core.evidence_files. The API checks the real file type from its content.
-export const MAX_EVIDENCE_FILE_BYTES = 10 * 1024 * 1024;
 
 export const evidenceFormSchema = z
   .object({
@@ -40,6 +37,7 @@ export const evidenceFormSchema = z
       });
     }
     // Only the visible field is checked, so a hidden one can never block the form.
+    // The API checks the real file type from its content.
     const issue = (path: "reference" | "file", message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
     if (values.mode === "link") {

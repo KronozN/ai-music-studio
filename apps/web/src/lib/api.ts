@@ -43,13 +43,14 @@ export type Readiness = Schemas["RenderReadiness"];
 export type RenderRequest = Schemas["RenderRequestRead"];
 export type Me = Schemas["MeResponse"];
 
-export interface EvidenceFileUpload {
-  applies_to: EvidenceCoverage;
-  kind: EvidenceKind;
-  description: string;
-  reference: string | null;
-  file: File;
-}
+// OpenAPI describes the file as a string, so only that field (and a required link) is replaced.
+export type EvidenceFileUpload = Omit<
+  Schemas["Body_add_evidence_file_api_v1_tracks__track_id__evidence_files_post"],
+  "file" | "reference"
+> & { reference: string | null; file: File };
+
+// Mirrors MAX_BYTES in ams_core.evidence_files.
+export const MAX_EVIDENCE_FILE_BYTES = 10 * 1024 * 1024;
 
 async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await createClient().auth.getSession();
@@ -59,7 +60,10 @@ async function authHeaders(): Promise<Record<string, string>> {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 
-const UPLOAD_TIMEOUT_MS = 60_000;
+// File transfers get a minute plus the time the file needs on a slow (256 kbit/s) link.
+const TRANSFER_BASE_MS = 60_000;
+const SLOWEST_BYTES_PER_MS = 32;
+const transferTimeoutMs = (bytes: number) => TRANSFER_BASE_MS + bytes / SLOWEST_BYTES_PER_MS;
 
 const unreachableError = () =>
   new ApiError(`Cannot reach the API at ${API_URL}. Check that it is running.`, 0);
@@ -174,7 +178,7 @@ export const api = {
     request<TrackDetail>(`/tracks/${id}/licences/${scope}`, json("PUT", payload)),
   addEvidence: (id: string, payload: EvidenceCreate) =>
     request<TrackDetail>(`/tracks/${id}/evidence`, json("POST", payload)),
-    addEvidenceFile: (id: string, input: EvidenceFileUpload) => {
+  addEvidenceFile: (id: string, input: EvidenceFileUpload) => {
     const form = new FormData();
     form.set("applies_to", input.applies_to);
     form.set("kind", input.kind);
@@ -184,13 +188,17 @@ export const api = {
     return request<TrackDetail>(
       `/tracks/${id}/evidence/files`,
       { method: "POST", body: form },
-      { timeoutMs: UPLOAD_TIMEOUT_MS },
+      { timeoutMs: transferTimeoutMs(input.file.size) },
     );
   },
-  downloadEvidenceFile: (id: string, evidenceId: Evidence["id"]) =>
+  downloadEvidenceFile: (
+    id: string,
+    evidenceId: Evidence["id"],
+    sizeBytes: number = MAX_EVIDENCE_FILE_BYTES,
+  ) =>
     request<Blob>(`/tracks/${id}/evidence/${evidenceId}/file`, undefined, {
       as: "blob",
-      timeoutMs: UPLOAD_TIMEOUT_MS,
+      timeoutMs: transferTimeoutMs(sizeBytes),
     }),
   submitRights: (id: string) =>
     request<TrackDetail>(`/tracks/${id}/rights/submit`, json("POST")),

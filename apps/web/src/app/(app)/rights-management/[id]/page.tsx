@@ -32,7 +32,9 @@ export default function TrackRightsPage() {
 
   // Until the person's permissions load (or if they fail to), the page is read-only.
   const permissions = me.data?.permissions ?? [];
-  const canEdit = permissions.includes("EDIT_CONTENT");
+  const isEditor = permissions.includes("EDIT_CONTENT");
+  // A failed refresh keeps the last permissions, so check for the error too.
+  const canEdit = isEditor && !me.isError;
   const canReview = permissions.includes("REVIEW_RIGHTS");
 
   // Data first: a failed background refetch keeps the last loaded track on screen.
@@ -152,7 +154,12 @@ export default function TrackRightsPage() {
             </li>
           ))}
         </ul>
-        {canEdit && <EvidenceForm trackId={track.id} />}
+        {isEditor && (
+          // Locked rather than removed, so a failed refresh never discards typed text.
+          <fieldset disabled={!canEdit} className="min-w-0">
+            <EvidenceForm trackId={track.id} />
+          </fieldset>
+        )}
       </section>
 
       <section className={card}>

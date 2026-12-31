@@ -73,6 +73,17 @@ describe("EvidenceProof", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it.each([
+    [1023, "1023 B"],
+    [1024, "1 KB"],
+    [1_047_000, "1022 KB"],
+    [1_048_500, "1.0 MB"],
+    [1_048_576, "1.0 MB"],
+  ])("shows %i bytes as %s", (size_bytes, text) => {
+    renderProof(item({ file_name: "licence.pdf", size_bytes }));
+    expect(screen.getByText(`licence.pdf · ${text}`)).toBeInTheDocument();
+  });
+
   it("offers a download for an uploaded file", async () => {
     const blob = new Blob(["x"]);
     vi.mocked(api.downloadEvidenceFile).mockResolvedValue(blob);
@@ -82,7 +93,7 @@ describe("EvidenceProof", () => {
     await user.click(screen.getByRole("button", { name: "Download" }));
 
     await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(blob, "licence.pdf"));
-    expect(api.downloadEvidenceFile).toHaveBeenCalledWith("t1", 7);
+    expect(api.downloadEvidenceFile).toHaveBeenCalledWith("t1", 7, 2048);
   });
 
   it("shows a failed download and clears the message on retry", async () => {
