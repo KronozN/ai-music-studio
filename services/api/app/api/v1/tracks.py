@@ -22,6 +22,7 @@ from app.schemas import (
     TrackCreate,
     TrackDetail,
     TrackRead,
+    TrackUpdate,
 )
 from app.schemas.tracks import validate_reference
 from app.services import rights as svc
@@ -64,6 +65,12 @@ def list_tracks(
 @router.get("/{track_id}", response_model=TrackDetail)
 def get_track(track_id: UUID, db: DbSession, ctx: CanRead):
     return _detail(_get_or_404(db, ctx, track_id))
+
+
+@router.patch("/{track_id}", response_model=TrackDetail)
+def update_track(track_id: UUID, payload: TrackUpdate, db: DbSession, ctx: CanEdit):
+    track = _get_or_404(db, ctx, track_id)
+    return _detail(svc.set_length(db, track, payload.duration_seconds))
 
 
 @router.put("/{track_id}/licences/{scope}", response_model=TrackDetail)

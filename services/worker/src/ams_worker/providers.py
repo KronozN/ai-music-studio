@@ -30,7 +30,6 @@ class FakePlanner:
     """No AI, no network and no cost. The same input always gives the same plan."""
 
     name = "fake"
-    _ASSUMED_SECONDS = 210  # only used to decide when to stop, for tracks with no known length
 
     def highest_cost_aud(self, brief: Brief, library: Sequence[PlanTrack]) -> Decimal:
         return Decimal(0)
@@ -45,7 +44,7 @@ class FakePlanner:
             if seconds >= brief.target_seconds:
                 break
             chosen.append(track.id)
-            seconds += track.duration_seconds or self._ASSUMED_SECONDS
+            seconds += track.duration_seconds or 0
         return Draft(
             track_ids=chosen,
             summary="Approved tracks first, then by title, until the target length is reached.",

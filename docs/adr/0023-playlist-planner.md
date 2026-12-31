@@ -1,6 +1,6 @@
 # ADR-0023: Playlist planner with replaceable providers
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-31
 
 ## Context
@@ -9,6 +9,7 @@ The first agent proposes which library tracks a playlist should hold and in what
 ## Decision
 - `PLAYLIST_PLAN` runs plan, review, apply. Only `apply` changes the playlist, and only after a person approves.
 - A provider receives a brief and the workspace's tracks and returns track IDs. `ams_core.planning` checks the answer in code: known tracks only, no repeats, not empty. REJECTED tracks are never offered.
+- A plan has to add up, so tracks without a length are left out, and a playlist that already holds one cannot be planned until its length is added. The API and the worker both check this.
 - `LLM_PROVIDER` picks the provider. `fake` is the only one so far: no AI, no network, no cost, and the web app labels its plans.
 - Before a paid call the worker saves its highest possible cost on the stage, and replaces it with the real cost afterwards. A call with an unknown result keeps the full amount.
 - `apply` replaces the playlist's tracks in one transaction. It stops if the playlist is no longer the one the reviewer saw, or a planned track was rejected. If the plan is already in place it does nothing.

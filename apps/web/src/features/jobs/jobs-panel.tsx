@@ -5,8 +5,15 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { JobCreate } from "@/lib/api";
 import { newIdempotencyKey } from "@/lib/idempotency";
-import { useCreateJob, useJobs, useMe } from "@/lib/query/hooks";
+import {
+  useCreateJob,
+  useJobs,
+  useMe,
+  usePlaylistTracks,
+  useTracks,
+} from "@/lib/query/hooks";
 import { JobCard } from "./job-card";
+import { MissingLengths } from "./missing-lengths";
 
 const VISIBLE = 3;
 const PLAN: JobCreate = { kind: "PLAYLIST_PLAN", cost_cap_aud: "0.50" };
@@ -24,6 +31,12 @@ export function JobsPanel({ playlistId }: { playlistId: string }) {
   const canEdit = !me.isError && (me.data?.permissions.includes("EDIT_CONTENT") ?? false);
   const all = jobs.data ?? [];
   const shown = showAll ? all : all.slice(0, VISIBLE);
+
+  const inPlaylist = new Set(usePlaylistTracks(playlistId).data?.map((item) => item.track.id));
+  const unmeasured = (useTracks().data ?? []).filter(
+    (track) => track.duration_seconds === null && track.rights_status !== "REJECTED",
+  );
+  const blocking = unmeasured.filter((track) => inPlaylist.has(track.id));
 
   function start(payload: JobCreate) {
     if (inFlight.current) return;
@@ -55,7 +68,7 @@ export function JobsPanel({ playlistId }: { playlistId: string }) {
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              disabled={create.isPending}
+              disabled={create.isPending || blocking.length > 0}
               onClick={() => start(PLAN)}
               className="bg-violet-500 text-white hover:bg-violet-400"
             >
@@ -78,9 +91,15 @@ export function JobsPanel({ playlistId }: { playlistId: string }) {
         nothing.
       </p>
 
+      {canEdit && (
+        <MissingLengths
+          inPlaylist={blocking}
+          elsewhere={unmeasured.filter((track) => !inPlaylist.has(track.id))}
+        />
+      )}
       {create.error && (
         <p role="alert" className="mt-3 text-sm text-red-400">
-          {create.error.message}
+          {[create.error.message, ...create.error.blockers].join(" ")}
         </p>
       )}
       {jobs.error && (

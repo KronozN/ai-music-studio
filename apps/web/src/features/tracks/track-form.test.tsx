@@ -49,7 +49,7 @@ describe("TrackForm", () => {
     await user.selectOptions(screen.getByLabelText("Source"), "LICENSED");
     await user.type(screen.getByLabelText("Artist or provider (optional)"), "Acme");
     await user.type(screen.getByLabelText("Source URL (optional)"), "https://example.com/a");
-    await user.type(screen.getByLabelText("Duration in seconds (optional)"), "180");
+    await user.type(screen.getByLabelText("Length, such as 3:45 (needed for planning)"), "3:00");
     await user.click(addButton());
 
     await waitFor(() => expect(api.createTrack).toHaveBeenCalledTimes(1));
@@ -83,11 +83,11 @@ describe("TrackForm", () => {
     const user = renderForm();
     await user.type(screen.getByLabelText("Title"), "Night Drive");
     await user.type(screen.getByLabelText("Source URL (optional)"), "not a url");
-    await user.type(screen.getByLabelText("Duration in seconds (optional)"), "0");
+    await user.type(screen.getByLabelText("Length, such as 3:45 (needed for planning)"), "0");
     await user.click(addButton());
 
     expect(await screen.findByText("Enter a full http or https URL")).toBeInTheDocument();
-    expect(screen.getByText("Whole seconds, at least 1")).toBeInTheDocument();
+    expect(screen.getByText(/Use minutes:seconds/)).toBeInTheDocument();
     expect(api.createTrack).not.toHaveBeenCalled();
   });
 
