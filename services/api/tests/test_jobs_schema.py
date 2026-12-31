@@ -61,7 +61,8 @@ def _stage(job, **fields):
 
 def test_the_database_accepts_exactly_the_shared_vocabulary(job, save):
     for kind in JobKind:
-        job(kind=kind.value)
+        if kind is not JobKind.AUDIO_CHECK:  # about an audio file: see test_audio_checks.py
+            job(kind=kind.value)
     for status in JobStatus:
         job(status=status.value, finished_at=utc_now() if status in FINISHED else None)
     for status in StageStatus:
@@ -74,6 +75,9 @@ def test_the_database_accepts_exactly_the_shared_vocabulary(job, save):
     [
         {"status": "QUEUED"},
         {"kind": "SOMETHING_ELSE"},
+        {"kind": "AUDIO_CHECK"},  # needs an audio file, not a playlist
+        {"playlist_id": None},
+        {"source_url": "https://example.com"},
         {"cost_cap_aud": -1},
         {"cost_cap_aud": None},
         {"requested_by_id": None},

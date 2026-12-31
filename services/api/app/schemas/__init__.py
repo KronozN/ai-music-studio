@@ -1,5 +1,7 @@
 from app.schemas.common import UtcDatetime
 from app.schemas.jobs import (
+    AudioCheckRead,
+    AudioReport,
     JobCreate,
     JobDecision,
     JobDetail,
@@ -39,8 +41,10 @@ from app.schemas.tracks import (
 
 __all__ = [
     "ApprovalRead",
+    "AudioCheckRead",
     "AudioInspection",
     "AudioRead",
+    "AudioReport",
     "AudioTags",
     "Blocker",
     "DecisionRequest",

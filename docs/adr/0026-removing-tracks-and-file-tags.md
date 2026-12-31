@@ -1,6 +1,6 @@
 # ADR-0026: Removing tracks, and file tags as suggestions
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-31
 
 ## Context

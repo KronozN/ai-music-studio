@@ -2,6 +2,7 @@ import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/
 import {
   api,
   type ApiError,
+  type AudioCheckResult,
   type AudioInspection,
   type Evidence,
   type EvidenceCreate,
@@ -304,6 +305,39 @@ export const useAddEvidenceFile = (id: string) =>
 
 export const useAddAudio = (id: string) =>
   useTrackMutation<File>(id, (file) => api.addAudio(id, file));
+
+export const isChecking = (check: AudioCheckResult | null | undefined) =>
+  check?.status === "PENDING" || check?.status === "PROCESSING";
+
+export const audioCheckPollInterval = (check: AudioCheckResult | null | undefined) =>
+  isChecking(check) ? 2_000 : false;
+
+/** The check of one file, so a new file never shows the old file's result. */
+export function useAudioCheck(trackId: string, audioId: number) {
+  return useQuery<AudioCheckResult | null, ApiError>({
+    queryKey: queryKeys.audioCheck(trackId, audioId),
+    queryFn: () => api.getAudioCheck(trackId, audioId),
+    staleTime: 0,
+    refetchInterval: (query) => audioCheckPollInterval(query.state.data),
+  });
+}
+
+export function useStartAudioCheck(trackId: string, audioId: number) {
+  const queryClient = useQueryClient();
+  const queryKey = queryKeys.audioCheck(trackId, audioId);
+  return useMutation<AudioCheckResult, ApiError, void>({
+    mutationFn: () => api.startAudioCheck(trackId, audioId),
+    onSuccess: async (check) => {
+      await queryClient.cancelQueries({ queryKey }); // an older answer must not replace this one
+      queryClient.setQueryData(queryKey, check);
+    },
+    onError: (error) => {
+      // 409: the audio was replaced or removed, so show the track as it is now.
+      if (error.status !== 409) return;
+      return queryClient.invalidateQueries({ queryKey: queryKeys.track(trackId), exact: true });
+    },
+  });
+}
 
 /** Fetches the audio only when someone wants to listen: a file can be 50 MB. */
 export function useLoadAudio(trackId: string, audio: TrackAudio) {

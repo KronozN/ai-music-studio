@@ -15,7 +15,8 @@ from ams_worker.providers import FakePlanner, PlannerProvider
 from ams_worker.runner import Runner
 
 # Celery logs two lines per task, and the sweep runs every few seconds. The runner logs the jobs.
-for name in ("celery.worker.strategy", "celery.app.trace"):
+# httpx logs full addresses, and a signed link to an audio file is a secret.
+for name in ("celery.worker.strategy", "celery.app.trace", "httpx"):
     logging.getLogger(name).setLevel(logging.WARNING)
 
 app = Celery("ams", broker=settings.celery_broker_url)
@@ -50,7 +51,7 @@ def planner_provider() -> PlannerProvider:
 @lru_cache
 def runner() -> Runner:
     """Created on first use, so each worker process opens its own connections after the fork."""
-    engine = create_engine(settings.database_url, pool_pre_ping=True)
+    engine = create_engine(settings.database_url, pool_pre_ping=True, hide_parameters=True)
     return Runner(
         sessionmaker(bind=engine, autoflush=False, expire_on_commit=False),
         make_handlers(planner_provider()),

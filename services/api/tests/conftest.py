@@ -174,6 +174,8 @@ class MemoryStorage:
         self.deleted: list[str] = []
         self.fail_put = False
         self.fail_get = False
+        self.fail_sign = False
+        self.signed = 0
 
     def put(self, path, data, content_type):
         if self.fail_put:
@@ -188,6 +190,12 @@ class MemoryStorage:
     def delete(self, path):
         self.deleted.append(path)
         self.objects.pop(path, None)
+
+    def signed_url(self, path, seconds):
+        if self.fail_sign:
+            raise StorageError("sign failed")
+        self.signed += 1
+        return f"https://storage.test/{path}?token={self.signed}"
 
 
 @pytest.fixture

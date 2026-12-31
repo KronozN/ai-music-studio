@@ -9,7 +9,7 @@ import { AudioPanel } from "./audio-panel";
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, api: { addAudio: vi.fn(), getAudio: vi.fn() } };
+  return { ...actual, api: { addAudio: vi.fn(), getAudio: vi.fn(), getAudioCheck: vi.fn() } };
 });
 
 const audio = {
@@ -45,6 +45,7 @@ function renderPanel(value: TrackDetail, canEdit = true) {
 const { createObjectURL, revokeObjectURL } = URL;
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(api.getAudioCheck).mockResolvedValue(null);
   URL.createObjectURL = vi.fn(() => "blob:one");
   URL.revokeObjectURL = vi.fn();
 });

@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
+from ams_core.audio_quality import AudioVerdict, FindingLevel
 from ams_core.jobs import JobKind, JobStatus, StageStatus
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -72,11 +73,40 @@ class PlaylistPlanRead(BaseModel):
     removed: list[PlanRemovedRead]
 
 
+class SilenceRead(BaseModel):
+    start_ms: int
+    end_ms: int
+
+
+class AudioFinding(BaseModel):
+    level: FindingLevel
+    message: str
+
+
+class AudioReport(BaseModel):
+    verdict: AudioVerdict
+    findings: list[AudioFinding]
+    decoded_ms: int
+    decode_errors: int
+    loudness_lufs: float | None  # None: too quiet to measure
+    true_peak_dbtp: float | None  # None: digital silence
+    silences: list[SilenceRead]
+
+
+class AudioCheckRead(BaseModel):
+    """The newest check of one audio file. The report is there once it has completed."""
+
+    status: JobStatus
+    error: str | None
+    finished_at: UtcDatetime | None
+    report: AudioReport | None
+
+
 class JobDetail(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    playlist_id: UUID
+    playlist_id: UUID | None  # None for an audio check
     kind: JobKind
     status: JobStatus
     cost_cap_aud: Decimal
