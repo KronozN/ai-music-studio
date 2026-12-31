@@ -87,6 +87,8 @@ def create(
     db: Session, playlist: Playlist, data: JobCreate, idempotency_key: str, actor: AuthUser
 ) -> ProductionJob:
     """Save a job, or return the one this key already created."""
+    if data.kind == JobKind.AUDIO_CHECK:
+        raise Conflict("An audio check starts from a track, not from a playlist.")
     if not is_runnable_kind(data.kind):
         raise Conflict(f"{data.kind.value} jobs are not available yet.")
 
@@ -148,6 +150,9 @@ def retry(db: Session, workspace_id: UUID, job_id: UUID) -> ProductionJob | None
     job = lock_job(db, job_id, workspace_id)
     if job is None:
         return None
+    if job.kind == JobKind.AUDIO_CHECK.value:
+        # Its link to the file may have expired; a new check gets a new one.
+        raise Conflict("Start the audio check again from the track's page.")
     _move(job, JobStatus.PENDING)
     job.retries += 1
     job.error = None

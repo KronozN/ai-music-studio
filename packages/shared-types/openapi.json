@@ -52,6 +52,72 @@
         "title": "ApprovalRead",
         "type": "object"
       },
+      "AudioCheckRead": {
+        "description": "The newest check of one audio file. The report is there once it has completed.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AudioReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          }
+        },
+        "required": [
+          "status",
+          "error",
+          "finished_at",
+          "report"
+        ],
+        "title": "AudioCheckRead",
+        "type": "object"
+      },
+      "AudioFinding": {
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/FindingLevel"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "message"
+        ],
+        "title": "AudioFinding",
+        "type": "object"
+      },
       "AudioInspection": {
         "properties": {
           "duration_seconds": {
@@ -137,6 +203,68 @@
           "created_at"
         ],
         "title": "AudioRead",
+        "type": "object"
+      },
+      "AudioReport": {
+        "properties": {
+          "decode_errors": {
+            "title": "Decode Errors",
+            "type": "integer"
+          },
+          "decoded_ms": {
+            "title": "Decoded Ms",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/AudioFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "loudness_lufs": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loudness Lufs"
+          },
+          "silences": {
+            "items": {
+              "$ref": "#/components/schemas/SilenceRead"
+            },
+            "title": "Silences",
+            "type": "array"
+          },
+          "true_peak_dbtp": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "True Peak Dbtp"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/AudioVerdict"
+          }
+        },
+        "required": [
+          "verdict",
+          "findings",
+          "decoded_ms",
+          "decode_errors",
+          "loudness_lufs",
+          "true_peak_dbtp",
+          "silences"
+        ],
+        "title": "AudioReport",
         "type": "object"
       },
       "AudioTags": {
@@ -233,6 +361,15 @@
         },
         "title": "AudioTags",
         "type": "object"
+      },
+      "AudioVerdict": {
+        "enum": [
+          "PASSED",
+          "WARNINGS",
+          "FAILED"
+        ],
+        "title": "AudioVerdict",
+        "type": "string"
       },
       "Blocker": {
         "properties": {
@@ -597,6 +734,14 @@
         "title": "EvidenceRead",
         "type": "object"
       },
+      "FindingLevel": {
+        "enum": [
+          "WARNING",
+          "PROBLEM"
+        ],
+        "title": "FindingLevel",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -710,9 +855,16 @@
             ]
           },
           "playlist_id": {
-            "format": "uuid",
-            "title": "Playlist Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Playlist Id"
           },
           "requested_by": {
             "title": "Requested By",
@@ -763,6 +915,7 @@
       "JobKind": {
         "enum": [
           "PLAYLIST_PLAN",
+          "AUDIO_CHECK",
           "PIPELINE_CHECK"
         ],
         "title": "JobKind",
@@ -1790,6 +1943,24 @@
         ],
         "title": "RightsStatus",
         "type": "string"
+      },
+      "SilenceRead": {
+        "properties": {
+          "end_ms": {
+            "title": "End Ms",
+            "type": "integer"
+          },
+          "start_ms": {
+            "title": "Start Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_ms",
+          "end_ms"
+        ],
+        "title": "SilenceRead",
+        "type": "object"
       },
       "SourceType": {
         "enum": [
@@ -3925,6 +4096,160 @@
           }
         ],
         "summary": "Get Audio",
+        "tags": [
+          "tracks & rights"
+        ]
+      }
+    },
+    "/api/v1/tracks/{track_id}/audio/{audio_id}/check": {
+      "get": {
+        "description": "The newest check of this file, or null if it was never checked.",
+        "operationId": "get_audio_check_api_v1_tracks__track_id__audio__audio_id__check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "audio_id",
+            "required": true,
+            "schema": {
+              "title": "Audio Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AudioCheckRead"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Audio Check Api V1 Tracks  Track Id  Audio  Audio Id  Check Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Audio Check",
+        "tags": [
+          "tracks & rights"
+        ]
+      },
+      "post": {
+        "description": "Check the track's current file. 409 if it has been replaced by another one.",
+        "operationId": "start_audio_check_api_v1_tracks__track_id__audio__audio_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "audio_id",
+            "required": true,
+            "schema": {
+              "title": "Audio Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudioCheckRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Audio Check",
         "tags": [
           "tracks & rights"
         ]

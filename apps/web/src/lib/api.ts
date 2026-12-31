@@ -29,6 +29,8 @@ export type EvidenceKind = Schemas["EvidenceKind"];
 export type TrackSummary = Schemas["TrackRead"];
 export type TrackCreate = Schemas["TrackCreate"];
 export type TrackAudio = Schemas["AudioRead"];
+export type AudioCheckResult = Schemas["AudioCheckRead"];
+export type AudioReport = Schemas["AudioReport"];
 export type AudioTags = Schemas["AudioTags"];
 export type AudioInspection = Schemas["AudioInspection"];
 export type RemovalReason = Schemas["RemovalReason"];
@@ -211,6 +213,13 @@ export const api = {
       { timeoutMs: transferTimeoutMs(file.size) },
     );
   },
+  getAudioCheck: (id: string, audioId: number) =>
+    request<AudioCheckResult | null>(`/tracks/${id}/audio/${audioId}/check`),
+  startAudioCheck: (id: string, audioId: number) =>
+    // Longer than usual: the API asks storage for a link first.
+    request<AudioCheckResult>(`/tracks/${id}/audio/${audioId}/check`, json("POST"), {
+      timeoutMs: 45_000,
+    }),
   getAudio: (id: string, audioId: number, sizeBytes: number) =>
     request<Blob>(`/tracks/${id}/audio/${audioId}`, undefined, {
       as: "blob",

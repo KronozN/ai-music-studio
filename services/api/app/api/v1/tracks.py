@@ -24,6 +24,7 @@ from app.api.deps import (
 from app.db import get_db
 from app.repositories import tracks as repo
 from app.schemas import (
+    AudioCheckRead,
     AudioInspection,
     AudioTags,
     DecisionRequest,
@@ -38,7 +39,7 @@ from app.schemas import (
     TrackUpdate,
 )
 from app.schemas.tracks import validate_reference
-from app.services import audio_files, removal
+from app.services import audio_checks, audio_files, removal
 from app.services import rights as svc
 from app.services.audio_tags import read_tags
 from app.services.errors import Unavailable
@@ -162,9 +163,31 @@ def add_audio(
 ):
     track = _get_or_404(db, ctx, track_id)
     checked, content = _checked_audio(db, ctx, file)
-    return _detail(
-        db, svc.add_audio(db, track, storage, checked=checked, content=content, actor=ctx.user)
-    )
+    track = svc.add_audio(db, track, storage, checked=checked, content=content, actor=ctx.user)
+    audio_checks.start_after_upload(db, track, storage, ctx.user)
+    return _detail(db, track)
+
+
+@router.get("/{track_id}/audio/{audio_id}/check", response_model=AudioCheckRead | None)
+def get_audio_check(track_id: UUID, audio_id: int, db: DbSession, ctx: CanRead):
+    """The newest check of this file, or null if it was never checked."""
+    track = _get_or_404(db, ctx, track_id)
+    if all(a.id != audio_id for a in track.audio_files):
+        raise HTTPException(status_code=404, detail="Audio file not found")
+    return audio_checks.read(audio_checks.latest(db, track, audio_id))
+
+
+@router.post(
+    "/{track_id}/audio/{audio_id}/check",
+    response_model=AudioCheckRead,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def start_audio_check(
+    track_id: UUID, audio_id: int, db: DbSession, ctx: CanEdit, storage: MediaStorage
+):
+    """Check the track's current file. 409 if it has been replaced by another one."""
+    track = _get_or_404(db, ctx, track_id)
+    return audio_checks.read(audio_checks.start(db, track, audio_id, storage, ctx.user))
 
 
 @router.get(

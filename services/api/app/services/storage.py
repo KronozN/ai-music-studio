@@ -1,3 +1,4 @@
+import json
 from typing import Protocol
 from urllib.parse import quote
 
@@ -25,11 +26,15 @@ class EvidenceStorage(Protocol):
 
     def delete(self, path: str) -> None: ...
 
+    def signed_url(self, path: str, seconds: int) -> str: ...
+
 
 class SupabaseStorage:
     def __init__(
         self, base_url: str, key: str, bucket: str, client: httpx.Client | None = None
     ) -> None:
+        self._root = f"{base_url.rstrip('/')}/storage/v1"
+        self._bucket = bucket
         self._base = f"{base_url.rstrip('/')}/storage/v1/object/{bucket}/"
         self._headers = {"apikey": key}
         if key.startswith("eyJ"):  # legacy JWT-style keys are also sent as a bearer token
@@ -39,7 +44,11 @@ class SupabaseStorage:
     def _send(
         self, method: str, path: str, *, content: bytes | None = None, extra: dict | None = None
     ) -> httpx.Response:
-        url = self._base + quote(path, safe="/")
+        return self._request(method, self._base + quote(path, safe="/"), content, extra)
+
+    def _request(
+        self, method: str, url: str, content: bytes | None = None, extra: dict | None = None
+    ) -> httpx.Response:
         try:
             response = self._client.request(
                 method, url, content=content, headers={**self._headers, **(extra or {})}
@@ -62,3 +71,16 @@ class SupabaseStorage:
 
     def delete(self, path: str) -> None:
         self._send("DELETE", path)
+
+    def signed_url(self, path: str, seconds: int) -> str:
+        """A link that lets anyone who has it read this one file until it expires."""
+        url = f"{self._root}/object/sign/{self._bucket}/{quote(path, safe='/')}"
+        body = json.dumps({"expiresIn": seconds}).encode()
+        response = self._request("POST", url, body, {"Content-Type": "application/json"})
+        try:
+            signed = response.json()["signedURL"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise StorageError("sign failed: unexpected answer") from exc
+        if not isinstance(signed, str) or not signed.startswith("/object/sign/"):
+            raise StorageError("sign failed: unexpected answer")
+        return self._root + signed

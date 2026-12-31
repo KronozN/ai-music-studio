@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -112,3 +114,25 @@ def test_deleting_a_file_that_is_already_gone_succeeds(status, message, gone):
     else:
         with pytest.raises(StorageError):
             storage.delete("audio/a.mp3")
+
+
+def test_a_signed_link_covers_one_file_for_a_limited_time():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        signed = "/object/sign/license-evidence/audio/a%20b.mp3?token=abc"
+        return httpx.Response(200, json={"signedURL": signed})
+
+    url = _storage(handler).signed_url("audio/a b.mp3", 60)
+    root = "https://proj.supabase.co/storage/v1/object/sign/license-evidence/audio/a%20b.mp3"
+    assert url == f"{root}?token=abc"
+    assert str(seen[0].url) == root
+    assert seen[0].method == "POST"
+    assert json.loads(seen[0].content) == {"expiresIn": 60}
+
+
+@pytest.mark.parametrize("answer", [{}, [], {"signedURL": "https://evil.test/x"}])
+def test_an_unexpected_answer_is_not_used_as_a_link(answer):
+    with pytest.raises(StorageError):
+        _storage(lambda request: httpx.Response(200, json=answer)).signed_url("a", 60)

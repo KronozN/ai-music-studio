@@ -8,6 +8,7 @@ import { useJobAction, type JobAction } from "@/lib/query/hooks";
 import { PlanPreview } from "./plan-preview";
 
 const KIND_LABELS: Record<Job["kind"], string> = {
+  AUDIO_CHECK: "Audio check",
   PIPELINE_CHECK: "Test job",
   PLAYLIST_PLAN: "Playlist plan",
 };

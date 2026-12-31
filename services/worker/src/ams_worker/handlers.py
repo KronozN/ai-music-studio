@@ -6,11 +6,12 @@ A step can run more than once (a crash, a retry), so a handler must be safe to r
 from collections.abc import Callable
 from functools import partial
 
+import httpx
 from ams_core.jobs import JobKind
 from ams_db.models import Playlist, PlaylistTrack
 from sqlalchemy import func, select
 
-from ams_worker import planner
+from ams_worker import audio_check, planner
 from ams_worker.context import StepContext
 from ams_worker.providers import PlannerProvider
 
@@ -39,8 +40,12 @@ def _check_finish(_: StepContext) -> dict:
     return {"checked": True}
 
 
-def make_handlers(provider: PlannerProvider) -> dict[tuple[str, str], Handler]:
+def make_handlers(
+    provider: PlannerProvider, http: httpx.Client | None = None
+) -> dict[tuple[str, str], Handler]:
+    http = http or httpx.Client(timeout=30)
     return {
+        (JobKind.AUDIO_CHECK, "check"): partial(audio_check.check, http=http),
         (JobKind.PIPELINE_CHECK, "prepare"): _check_prepare,
         (JobKind.PIPELINE_CHECK, "finish"): _check_finish,
         (JobKind.PLAYLIST_PLAN, "plan"): partial(planner.propose, provider=provider),

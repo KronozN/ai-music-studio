@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { MAX_AUDIO_FILE_BYTES, type AudioTags, type TrackAudio, type TrackDetail } from "@/lib/api";
 import { formatSize } from "@/lib/format-size";
 import { useAddAudio, useLoadAudio, useTrackBusy } from "@/lib/query/hooks";
+import { AudioCheck } from "./audio-check";
 import { formatLength } from "./length";
 
 const TAG_LABELS = [
@@ -28,7 +29,15 @@ export function AudioPanel({ track, canEdit }: { track: TrackDetail; canEdit: bo
     <>
       {track.audio ? (
         // A new file remounts the player, so the old one can never keep playing under a new name.
-        <Player key={track.audio.id} trackId={track.id} audio={track.audio} />
+        <>
+          <Player key={track.audio.id} trackId={track.id} audio={track.audio} />
+          <AudioCheck
+            key={`check-${track.audio.id}`}
+            trackId={track.id}
+            audioId={track.audio.id}
+            canEdit={canEdit}
+          />
+        </>
       ) : (
         <p className="mt-2 text-sm text-neutral-500">No audio file yet.</p>
       )}

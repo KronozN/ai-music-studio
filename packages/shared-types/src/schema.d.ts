@@ -353,6 +353,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tracks/{track_id}/audio/{audio_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audio Check
+         * @description The newest check of this file, or null if it was never checked.
+         */
+        get: operations["get_audio_check_api_v1_tracks__track_id__audio__audio_id__check_get"];
+        put?: never;
+        /**
+         * Start Audio Check
+         * @description Check the track's current file. 409 if it has been replaced by another one.
+         */
+        post: operations["start_audio_check_api_v1_tracks__track_id__audio__audio_id__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tracks/{track_id}/evidence": {
         parameters: {
             query?: never;
@@ -517,6 +541,24 @@ export interface components {
             /** Self Approved */
             self_approved: boolean;
         };
+        /**
+         * AudioCheckRead
+         * @description The newest check of one audio file. The report is there once it has completed.
+         */
+        AudioCheckRead: {
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            report: components["schemas"]["AudioReport"] | null;
+            status: components["schemas"]["JobStatus"];
+        };
+        /** AudioFinding */
+        AudioFinding: {
+            level: components["schemas"]["FindingLevel"];
+            /** Message */
+            message: string;
+        };
         /** AudioInspection */
         AudioInspection: {
             /** Duration Seconds */
@@ -550,6 +592,22 @@ export interface components {
             size_bytes: number;
             tags: components["schemas"]["AudioTags"] | null;
         };
+        /** AudioReport */
+        AudioReport: {
+            /** Decode Errors */
+            decode_errors: number;
+            /** Decoded Ms */
+            decoded_ms: number;
+            /** Findings */
+            findings: components["schemas"]["AudioFinding"][];
+            /** Loudness Lufs */
+            loudness_lufs: number | null;
+            /** Silences */
+            silences: components["schemas"]["SilenceRead"][];
+            /** True Peak Dbtp */
+            true_peak_dbtp: number | null;
+            verdict: components["schemas"]["AudioVerdict"];
+        };
         /**
          * AudioTags
          * @description What the file says about itself. Unchecked: a suggestion, never proof of rights.
@@ -572,6 +630,11 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /**
+         * AudioVerdict
+         * @enum {string}
+         */
+        AudioVerdict: "PASSED" | "WARNINGS" | "FAILED";
         /** Blocker */
         Blocker: {
             /** Position */
@@ -686,6 +749,11 @@ export interface components {
             /** Size Bytes */
             size_bytes?: number | null;
         };
+        /**
+         * FindingLevel
+         * @enum {string}
+         */
+        FindingLevel: "WARNING" | "PROBLEM";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -727,11 +795,8 @@ export interface components {
             id: string;
             kind: components["schemas"]["JobKind"];
             plan: components["schemas"]["PlaylistPlanRead"] | null;
-            /**
-             * Playlist Id
-             * Format: uuid
-             */
-            playlist_id: string;
+            /** Playlist Id */
+            playlist_id: string | null;
             /** Requested By */
             requested_by: string;
             /** Stages */
@@ -749,7 +814,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "PLAYLIST_PLAN" | "PIPELINE_CHECK";
+        JobKind: "PLAYLIST_PLAN" | "AUDIO_CHECK" | "PIPELINE_CHECK";
         /** JobStageRead */
         JobStageRead: {
             /** Attempt */
@@ -1092,6 +1157,13 @@ export interface components {
          * @enum {string}
          */
         RightsStatus: "PENDING" | "PENDING_REVIEW" | "APPROVED" | "REJECTED";
+        /** SilenceRead */
+        SilenceRead: {
+            /** End Ms */
+            end_ms: number;
+            /** Start Ms */
+            start_ms: number;
+        };
         /**
          * SourceType
          * @enum {string}
@@ -2100,6 +2172,74 @@ export interface operations {
                 };
                 content: {
                     "audio/*": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audio_check_api_v1_tracks__track_id__audio__audio_id__check_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                track_id: string;
+                audio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioCheckRead"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_audio_check_api_v1_tracks__track_id__audio__audio_id__check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                track_id: string;
+                audio_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudioCheckRead"];
                 };
             };
             /** @description Validation Error */

@@ -25,7 +25,14 @@ class ProductionJob(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     workspace_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("workspaces.id"))
-    playlist_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("playlists.id"))
+    playlist_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("playlists.id"), nullable=True
+    )
+    # Only for AUDIO_CHECK, which is about one file instead of a playlist (ADR-0027).
+    media_asset_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("media_assets.id"), nullable=True
+    )
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)  # a secret: never log it
     kind: Mapped[str] = mapped_column(String(30))
     status: Mapped[str] = mapped_column(String(20), default="PENDING")
     idempotency_key: Mapped[str] = mapped_column(String(80))
