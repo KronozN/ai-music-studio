@@ -116,6 +116,8 @@ def client(engine, signing_key, make_token):
     """A client signed in as the default test user, with a clean database."""
     tables = ", ".join(t.name for t in Base.metadata.sorted_tables)
     with engine.begin() as conn:
+        # Only tests may empty the append-only tables: this skips their triggers.
+        conn.execute(text("set local session_replication_role = replica"))
         conn.execute(text(f"truncate {tables} restart identity cascade"))
 
     Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

@@ -42,16 +42,49 @@ def _lines(text: str, size: int, limit: int) -> list[str]:
     return lines
 
 
-def draw_card(
-    file: BinaryIO, playlist: str, title: str, artist: str | None, number: int, total: int
-) -> None:
+def plain_background() -> Image.Image:
     shade = Image.linear_gradient("L").resize((WIDTH, HEIGHT))
-    image = ImageOps.colorize(shade, black="#3b2a68", white="#0d0b18")
+    return ImageOps.colorize(shade, black="#3b2a68", white="#0d0b18")
+
+
+def picture_background(file: BinaryIO) -> Image.Image:
+    """The picture cut to the video's shape, and darkened behind the text."""
+    picture = Image.open(file, formats=["PNG", "JPEG"])
+    picture.draft("RGB", (2 * WIDTH, 2 * HEIGHT))  # JPEG only: read a large photo at a smaller size
+    upright = ImageOps.exif_transpose(picture)
+    shrink = min(upright.width // (2 * WIDTH), upright.height // (2 * HEIGHT))
+    if shrink > 1 and upright.mode in ("RGB", "RGBA", "L"):
+        upright = upright.reduce(shrink)  # saves memory in the steps below
+    if upright.has_transparency_data:
+        layer = upright.convert("RGBA")
+        upright = Image.alpha_composite(Image.new("RGBA", layer.size, "#0d0b18"), layer)
+    fitted = ImageOps.fit(upright.convert("RGB"), (WIDTH, HEIGHT))
+    return Image.blend(fitted, Image.new("RGB", fitted.size, "#000000"), 0.5)
+
+
+def draw_card(
+    file: BinaryIO,
+    playlist: str,
+    title: str,
+    artist: str | None,
+    number: int,
+    total: int,
+    background: Image.Image | None = None,
+) -> None:
+    image = background.copy() if background else plain_background()
     draw = ImageDraw.Draw(image)
+    outline = 2 if background else 0  # a bright picture would hide the text
 
     def write(y: int, text: str, size: int, colour: str, limit: int = 1) -> int:
         for line in _lines(text, size, limit):
-            draw.text((MARGIN, y), line, font=_font(size), fill=colour)
+            draw.text(
+                (MARGIN, y),
+                line,
+                font=_font(size),
+                fill=colour,
+                stroke_width=outline,
+                stroke_fill="#000000",
+            )
             y += round(size * 1.3)
         return y
 

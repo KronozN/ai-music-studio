@@ -1,3 +1,4 @@
+from ams_db.models.background import PlaylistBackground, PlaylistBackgroundEvent
 from ams_db.models.job import AgentRun, JobStage, ProductionJob
 from ams_db.models.playlist import Playlist, PlaylistTrack
 from ams_db.models.render import RenderRequest
@@ -19,6 +20,8 @@ __all__ = [
     "MediaAsset",
     "MusicLicense",
     "Playlist",
+    "PlaylistBackground",
+    "PlaylistBackgroundEvent",
     "PlaylistTrack",
     "ProductionJob",
     "RenderRequest",

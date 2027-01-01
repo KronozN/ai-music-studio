@@ -1,3 +1,9 @@
+from app.schemas.backgrounds import (
+    BackgroundDecision,
+    BackgroundEventRead,
+    BackgroundRead,
+    PlaylistBackgroundsRead,
+)
 from app.schemas.common import UtcDatetime
 from app.schemas.jobs import (
     AudioCheckRead,
@@ -47,6 +53,9 @@ __all__ = [
     "AudioRead",
     "AudioReport",
     "AudioTags",
+    "BackgroundDecision",
+    "BackgroundEventRead",
+    "BackgroundRead",
     "Blocker",
     "DecisionRequest",
     "EventRead",
@@ -60,6 +69,7 @@ __all__ = [
     "LicenceRead",
     "LicenceUpdate",
     "MeResponse",
+    "PlaylistBackgroundsRead",
     "PlaylistCreate",
     "PlaylistPlanRead",
     "PlaylistRead",

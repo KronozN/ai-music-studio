@@ -29,3 +29,16 @@ def test_rights_events_are_append_only(client, engine):
 
     with pytest.raises(DBAPIError), engine.begin() as conn:
         conn.execute(text("update rights_events set actor = 'tampered'"))
+
+
+def test_append_only_tables_cannot_be_emptied_either(client, engine):
+    found = text(
+        "select tgrelid::regclass::text from pg_trigger "
+        "where tgfoid = 'forbid_modification'::regproc and tgname like '%append_only'"
+    )
+    with engine.connect() as conn:
+        tables = list(conn.scalars(found))
+    assert {"rights_events", "approvals", "playlist_background_events"} <= set(tables)
+    for table in tables:
+        with pytest.raises(DBAPIError, match="append-only"), engine.begin() as conn:
+            conn.execute(text(f"truncate {table} cascade"))

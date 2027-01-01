@@ -49,6 +49,14 @@ export type PlaylistTrack = Schemas["PlaylistTrackRead"];
 export type Blocker = Schemas["Blocker"];
 export type Readiness = Schemas["RenderReadiness"];
 export type RenderRequest = Schemas["RenderRequestRead"];
+export type Background = Schemas["BackgroundRead"];
+export type PlaylistBackgrounds = Schemas["PlaylistBackgroundsRead"];
+export type BackgroundDecision = Schemas["BackgroundDecision"]["decision"];
+// OpenAPI describes the file as a string, so only that field is replaced.
+export type BackgroundUpload = Omit<
+  Schemas["Body_add_background_api_v1_playlists__playlist_id__backgrounds_post"],
+  "file"
+> & { file: File };
 export type Me = Schemas["MeResponse"];
 export type Job = Schemas["JobDetail"];
 export type PlaylistPlan = Schemas["PlaylistPlanRead"];
@@ -288,6 +296,43 @@ export const api = {
       timeoutMs: transferTimeoutMs(sizeBytes),
     }),
   listRenders: (id: string) => request<RenderRequest[]>(`/playlists/${id}/render-requests`),
+
+  listBackgrounds: (id: string) => request<PlaylistBackgrounds>(`/playlists/${id}/backgrounds`),
+  addBackground: (id: string, input: BackgroundUpload) => {
+    const form = new FormData();
+    form.set("basis", input.basis);
+    form.set("source_ref", input.source_ref);
+    form.set("use_confirmed", String(input.use_confirmed));
+    if (input.attribution_text) form.set("attribution_text", input.attribution_text);
+    form.set("file", input.file, input.file.name);
+    return request<PlaylistBackgrounds>(
+      `/playlists/${id}/backgrounds`,
+      { method: "POST", body: form },
+      { timeoutMs: transferTimeoutMs(input.file.size) },
+    );
+  },
+  decideBackground: (
+    id: string,
+    backgroundId: number,
+    decision: BackgroundDecision,
+    comments: string | null,
+  ) =>
+    request<PlaylistBackgrounds>(
+      `/playlists/${id}/backgrounds/${backgroundId}/decision`,
+      json("POST", { decision, comments }),
+    ),
+  // Erasing the videos that show it can take a while.
+  removeBackground: (id: string, backgroundId: number) =>
+    request<PlaylistBackgrounds>(
+      `/playlists/${id}/backgrounds/${backgroundId}/remove`,
+      json("POST"),
+      { timeoutMs: TRANSFER_BASE_MS },
+    ),
+  getBackgroundFile: (id: string, backgroundId: number, sizeBytes: number) =>
+    request<Blob>(`/playlists/${id}/backgrounds/${backgroundId}/file`, undefined, {
+      as: "blob",
+      timeoutMs: transferTimeoutMs(sizeBytes),
+    }),
 
   listJobs: (playlistId: string) => request<Job[]>(`/playlists/${playlistId}/jobs`),
   createJob: (playlistId: string, payload: JobCreate, idempotencyKey: string) =>

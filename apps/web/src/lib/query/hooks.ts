@@ -18,6 +18,10 @@ import {
   type PlaylistTrack,
   type Readiness,
   type RemovedTrack,
+  type Background,
+  type BackgroundDecision,
+  type BackgroundUpload,
+  type PlaylistBackgrounds,
   type RenderedVideo,
   type RenderRequest,
   type TrackAudio,
@@ -106,6 +110,49 @@ export function useRequestPreview(id: string) {
         queryClient.invalidateQueries({ queryKey: queryKeys.playlist(id) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.jobs(id) }),
       ]),
+  });
+}
+
+export function useBackgrounds(id: string) {
+  return useQuery<PlaylistBackgrounds, ApiError>({
+    queryKey: queryKeys.backgrounds(id),
+    queryFn: () => api.listBackgrounds(id),
+  });
+}
+
+function useBackgroundMutation<V>(
+  id: string,
+  mutationFn: (variables: V) => Promise<PlaylistBackgrounds>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<PlaylistBackgrounds, ApiError, V>({
+    mutationFn,
+    // The picture also decides whether a video can be made, and which ones can be watched.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.playlist(id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.jobs(id) }),
+      ]),
+  });
+}
+
+export const useAddBackground = (id: string) =>
+  useBackgroundMutation(id, (input: BackgroundUpload) => api.addBackground(id, input));
+
+export const useDecideBackground = (id: string) =>
+  useBackgroundMutation(
+    id,
+    (v: { backgroundId: number; decision: BackgroundDecision; comments: string | null }) =>
+      api.decideBackground(id, v.backgroundId, v.decision, v.comments),
+  );
+
+export const useRemoveBackground = (id: string) =>
+  useBackgroundMutation(id, (backgroundId: number) => api.removeBackground(id, backgroundId));
+
+export function useLoadBackground(playlistId: string, picture: Background) {
+  return useMutation<Blob, ApiError, void>({
+    mutationFn: () => api.getBackgroundFile(playlistId, picture.id, picture.size_bytes),
+    gcTime: 0, // the page keeps its own copy
   });
 }
 

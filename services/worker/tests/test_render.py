@@ -11,12 +11,22 @@ import uuid
 import httpx
 import pytest
 from ams_core.audio_quality import level_gain_db
-from ams_db.models import MediaAsset, Playlist, ProductionJob, RenderRequest, Track, Workspace
+from ams_db.models import (
+    MediaAsset,
+    Playlist,
+    PlaylistBackground,
+    ProductionJob,
+    RenderRequest,
+    Track,
+    Workspace,
+)
+from ams_db.models.common import utc_now
 from PIL import Image
+from sqlalchemy import select
 
 from ams_worker import ffmpeg
 from ams_worker import render as render_module
-from ams_worker.cards import HEIGHT, WIDTH, draw_card
+from ams_worker.cards import HEIGHT, WIDTH, draw_card, picture_background
 from ams_worker.config import settings
 from ams_worker.handlers import make_handlers
 from ams_worker.providers import FakePlanner
@@ -310,3 +320,126 @@ def test_an_interrupted_render_is_tried_again(new_render, run, tone, monkeypatch
     job_id = new_render(("wav", tone(), 0.0, 6_000))
     monkeypatch.setattr(settings, "ffmpeg_path", str(script))
     assert run(job_id).status == "PROCESSING"  # not FAILED: the next sweep tries again
+
+
+# ---------- background pictures (ADR-0029) ----------
+def _picture(colour, kind="PNG", size=(1600, 1200), mode="RGB", **options) -> bytes:
+    out = io.BytesIO()
+    Image.new(mode, size, colour).save(out, kind, **options)
+    return out.getvalue()
+
+
+@pytest.fixture
+def add_picture(sessions, storage):
+    def _add(job_id, data, status="APPROVED") -> int:
+        with sessions.begin() as db:
+            request = db.scalar(select(RenderRequest).where(RenderRequest.job_id == job_id))
+            row = PlaylistBackground(
+                workspace_id=request.workspace_id,
+                playlist_id=request.playlist_id,
+                storage_path=f"backgrounds/{uuid.uuid4()}.png",
+                file_name="a.png",
+                content_type="image/png",
+                size_bytes=len(data),
+                sha256=hashlib.sha256(data).hexdigest(),
+                width=1600,
+                height=1200,
+                basis="OWNED",
+                source_ref="mine",
+                use_confirmed=True,
+                status=status,
+                added_by="user@example.com",
+                added_by_id=uuid.uuid4(),
+            )
+            db.add(row)
+            db.flush()
+            storage.files["/picture"] = data
+            link = "https://storage.test/picture?token=secret-read"
+            request.links = {**request.links, "background": link}
+            request.background_id = row.id
+            return row.id
+
+    return _add
+
+
+def test_the_picture_is_behind_the_titles(new_render, run, storage, tone, add_picture, tmp_path):
+    job_id = new_render(("wav", tone(), 0.0, 6_000))
+    add_picture(job_id, _picture("#ff0000"))
+    job = run(job_id)
+    assert job.status == "PENDING_REVIEW", problem(job)
+    path, frame = tmp_path / "video.mp4", tmp_path / "frame.png"
+    path.write_bytes(storage.video)
+    command = ["ffmpeg", "-v", "error", "-ss", "3", "-i", str(path), "-frames:v", "1", str(frame)]
+    subprocess.run(command, check=True)
+    red, green, blue = Image.open(frame).convert("RGB").getpixel((WIDTH - 5, 5))
+    assert 100 < red < 150 and max(green, blue) < 30  # the picture, half as bright
+
+
+def test_a_picture_refused_before_or_during_the_work_stops_it(
+    new_render, run, storage, tone, add_picture, sessions
+):
+    song = ("wav", tone(), 0.0, 6_000)
+    early = new_render(song)
+    add_picture(early, _picture("red"), status="REJECTED")
+    assert "picture was rejected or removed" in problem(run(early))
+
+    late = new_render(song)
+    picture_id = add_picture(late, _picture("red"))
+
+    def remove():
+        with sessions.begin() as db:
+            db.get(PlaylistBackground, picture_id).removed_at = utc_now()
+
+    storage.on_download = remove
+    assert "picture was rejected or removed" in problem(run(late))
+    assert storage.video is None
+
+
+def test_a_picture_that_is_not_the_reviewed_one_is_refused(
+    new_render, run, storage, tone, add_picture
+):
+    job_id = new_render(("wav", tone(), 0.0, 6_000))
+    add_picture(job_id, _picture("red"))
+    storage.files["/picture"] = _picture("blue")
+    assert "not the one that was uploaded" in problem(run(job_id))
+    del storage.files["/picture"]
+    other = new_render(("wav", tone(), 0.0, 6_000))
+    add_picture(other, b"not a picture")
+    assert "picture could not be read" in problem(run(other))
+
+
+@pytest.mark.parametrize(
+    "data, expected",
+    [
+        (_picture((255, 0, 0, 0), mode="RGBA"), (6, 5, 12)),  # see-through: the plain colour
+        (_picture("white", size=(6000, 4000)), (127, 127, 127)),
+        (_picture(1, mode="1"), (127, 127, 127)),
+        (_picture("white", "JPEG", mode="CMYK"), None),
+        (_picture("white", mode="P"), None),
+    ],
+)
+def test_any_kind_of_picture_can_be_drawn_on(data, expected):
+    background = picture_background(io.BytesIO(data))
+    assert (background.size, background.mode) == ((WIDTH, HEIGHT), "RGB")
+    if expected:
+        assert background.getpixel((5, 5)) == pytest.approx(expected, abs=2)
+    draw_card(io.BytesIO(), "Night", "Title", None, 1, 1, background)
+
+
+def test_a_photo_with_extra_pictures_inside_shows_the_first():
+    out = io.BytesIO()
+    others = [Image.new("RGB", (1600, 1200), "black")]
+    Image.new("RGB", (1600, 1200), "white").save(out, "MPO", save_all=True, append_images=others)
+    assert picture_background(out).getpixel((5, 5)) == pytest.approx((127, 127, 127), abs=2)
+
+
+def test_a_photo_taken_upright_is_turned(tmp_path):
+    photo = Image.new("RGB", (1600, 1200), "black")
+    photo.paste("white", (0, 0, 800, 1200))  # left half white
+    exif = Image.Exif()
+    exif[0x0112] = 3  # upside down
+    out = io.BytesIO()
+    photo.save(out, "JPEG", exif=exif)
+    background = picture_background(out)
+    left, right = (background.getpixel((x, 5))[0] for x in (5, WIDTH - 5))
+    assert left < 10 and right > 100
