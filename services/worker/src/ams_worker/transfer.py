@@ -4,7 +4,7 @@ import hashlib
 from typing import BinaryIO
 
 import httpx
-from ams_db.models import MediaAsset
+from ams_db.models import MediaAsset, PlaylistBackground
 
 from ams_worker.errors import PermanentStepError, StepError
 
@@ -14,16 +14,23 @@ def _refused(status: int) -> bool:
 
 
 def download(
-    http: httpx.Client, url: str, asset: MediaAsset, file: BinaryIO, *, expired: str
+    http: httpx.Client,
+    url: str,
+    asset: MediaAsset | PlaylistBackground,
+    file: BinaryIO,
+    *,
+    expired: str,
+    what: str = "audio file",
 ) -> None:
     """Fetch exactly the file that was uploaded."""
+    failed = f"The {what} could not be fetched from storage."
     digest, size = hashlib.sha256(), 0
     try:
         with http.stream("GET", url) as response:
             if _refused(response.status_code):
                 raise PermanentStepError(expired)
             if response.status_code != 200:
-                raise StepError("The audio file could not be fetched from storage.")
+                raise StepError(failed)
             for chunk in response.iter_bytes():
                 size += len(chunk)
                 if size > asset.size_bytes:
@@ -31,7 +38,7 @@ def download(
                 digest.update(chunk)
                 file.write(chunk)
     except (httpx.HTTPError, httpx.InvalidURL):
-        raise StepError("The audio file could not be fetched from storage.") from None
+        raise StepError(failed) from None
     if size != asset.size_bytes or digest.hexdigest() != asset.sha256:
         raise PermanentStepError("The stored file is not the one that was uploaded.")
 

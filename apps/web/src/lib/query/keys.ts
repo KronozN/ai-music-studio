@@ -3,6 +3,7 @@ export const queryKeys = {
   playlist: (id: string) => ["playlists", id] as const,
   playlistTracks: (id: string) => ["playlists", id, "tracks"] as const,
   readiness: (id: string) => ["playlists", id, "readiness"] as const,
+  backgrounds: (id: string) => ["playlists", id, "backgrounds"] as const,
   renders: (id: string) => ["playlists", id, "renders"] as const,
   jobs: (playlistId: string) => ["jobs", playlistId] as const,
   health: ["health"] as const,

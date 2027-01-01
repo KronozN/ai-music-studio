@@ -16,6 +16,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       listTracks: vi.fn(),
       getReadiness: vi.fn(),
       listRenders: vi.fn(),
+      listBackgrounds: vi.fn(),
       addPlaylistTrack: vi.fn(),
       removePlaylistTrack: vi.fn(),
       requestRender: vi.fn(),
@@ -64,6 +65,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(api.listTracks).mockResolvedValue([track] as never);
   vi.mocked(api.listRenders).mockResolvedValue([]);
+  vi.mocked(api.listBackgrounds).mockResolvedValue({ current: null, earlier: [] });
   vi.mocked(api.listJobs).mockResolvedValue([]);
   vi.mocked(api.me).mockResolvedValue({ permissions: ["READ", "REQUEST_RENDER"] } as never);
   serve([]);

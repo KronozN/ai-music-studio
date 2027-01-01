@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, String, Uuid
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,6 +33,10 @@ class RenderRequest(Base):
     storage_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     links: Mapped[dict | None] = mapped_column(JSONB, nullable=True)  # secret: never log or return
 
+    # The picture it shows; None is the plain background (ADR-0029).
+    background_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("playlist_backgrounds.id"), nullable=True
+    )
     # Set when a track in the video was removed: it is never shown again.
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

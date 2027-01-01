@@ -15,10 +15,18 @@ from uuid import UUID
 import httpx
 from ams_core.enums import RightsStatus
 from ams_core.jobs import JobStatus
-from ams_db.models import MediaAsset, Playlist, ProductionJob, RenderRequest, Track
+from ams_db.models import (
+    MediaAsset,
+    Playlist,
+    PlaylistBackground,
+    ProductionJob,
+    RenderRequest,
+    Track,
+)
+from PIL import Image
 from sqlalchemy import select
 
-from ams_worker.cards import draw_card
+from ams_worker.cards import draw_card, picture_background, plain_background
 from ams_worker.config import settings
 from ams_worker.context import StepContext
 from ams_worker.errors import PermanentStepError, StepError
@@ -47,7 +55,9 @@ class Part:
     length_ms: int  # a whole number of pictures, so sound and picture stay together
 
 
-def _load(ctx: StepContext) -> tuple[RenderRequest, str, list[Part]]:
+def _load(
+    ctx: StepContext,
+) -> tuple[RenderRequest, str, list[Part], PlaylistBackground | None]:
     """What to render. Fails if anything in it is no longer exactly what was approved."""
     with ctx.sessions() as db:
         status = db.scalar(select(ProductionJob.status).where(ProductionJob.id == ctx.job_id))
@@ -99,7 +109,34 @@ def _load(ctx: StepContext) -> tuple[RenderRequest, str, list[Part]]:
                 )
             )
             start += length
-        return request, playlist, parts
+        picture = None
+        if request.background_id is not None:
+            picture = db.scalar(
+                select(PlaylistBackground).where(
+                    PlaylistBackground.workspace_id == ctx.workspace_id,
+                    PlaylistBackground.id == request.background_id,
+                    PlaylistBackground.removed_at.is_(None),
+                    PlaylistBackground.status == RightsStatus.APPROVED.value,
+                )
+            )
+            if picture is None:
+                raise PermanentStepError(
+                    "The background picture was rejected or removed. Make a new preview."
+                )
+        return request, playlist, parts, picture
+
+
+def _background(
+    http: httpx.Client, request: RenderRequest, picture: PlaylistBackground
+) -> Image.Image:
+    with tempfile.TemporaryFile() as file:
+        link = request.links["background"]
+        download(http, link, picture, file, expired=_EXPIRED, what="background picture")
+        file.seek(0)
+        try:
+            return picture_background(file)
+        except Exception as exc:  # Pillow raises many kinds of error for damaged files
+            raise PermanentStepError("The background picture could not be read.") from exc
 
 
 def _run(command: list[str], failure: str, **options) -> None:
@@ -173,7 +210,7 @@ def _make_video(
     command += [
         "-filter_complex", f"{pictures}concat=n={len(parts)}:v=1:a=0,format=yuv420p,setsar=1[v]",
         "-map", "[v]", "-map", "0:a:0",
-        "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-crf", "30", "-g", "150",
+        "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-crf", "30", "-g", "600",
         "-c:a", "aac", "-b:a", str(audio_bps), "-f", "mp4", f"/dev/fd/{out.fileno()}",
     ]  # fmt: skip
 
@@ -201,11 +238,12 @@ def _make_video(
 
 
 def render(ctx: StepContext, http: httpx.Client) -> dict:
-    request, playlist, parts = _load(ctx)
+    request, playlist, parts, picture = _load(ctx)
     needed = _FREE_BYTES + sum(p.asset.size_bytes for p in parts) + max(map(_pcm_bytes, parts))
     if disk_usage(tempfile.gettempdir()).free < needed:
         raise StepError("The worker does not have enough free disk space.", retry_after=60)
 
+    background = _background(http, request, picture) if picture else plain_background()
     # These files have no name on the disk, so no copy can stay behind (ADR-0027).
     with ExitStack() as files:
         sounds, cards = [], []
@@ -214,7 +252,7 @@ def render(ctx: StepContext, http: httpx.Client) -> dict:
             link = request.links["audio"][str(part.asset.id)]
             download(http, link, part.asset, sound, expired=_EXPIRED)
             card = files.enter_context(tempfile.TemporaryFile())
-            draw_card(card, playlist, part.title, part.artist, number, len(parts))
+            draw_card(card, playlist, part.title, part.artist, number, len(parts), background)
             for file in (sound, card):
                 file.flush()
                 file.seek(0)

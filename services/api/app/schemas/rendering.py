@@ -58,6 +58,7 @@ class RenderRequestRead(BaseModel):
     status: str  # as first saved; job_status says how the video is doing
     job_id: UUID | None  # None: requested before videos could be made
     job_status: JobStatus | None
+    background_id: int | None  # the picture it shows; None is the plain background
     manifest: list[ManifestItem]
     requested_by: str
     created_at: UtcDatetime

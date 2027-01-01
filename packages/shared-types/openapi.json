@@ -371,6 +371,193 @@
         "title": "AudioVerdict",
         "type": "string"
       },
+      "BackgroundDecision": {
+        "properties": {
+          "comments": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "decision": {
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "BackgroundDecision",
+        "type": "object"
+      },
+      "BackgroundEventRead": {
+        "properties": {
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "ADDED",
+              "APPROVED",
+              "REJECTED",
+              "REVOKED",
+              "REMOVED"
+            ],
+            "title": "Event",
+            "type": "string"
+          },
+          "self_approved": {
+            "title": "Self Approved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event",
+          "actor",
+          "comments",
+          "self_approved",
+          "created_at"
+        ],
+        "title": "BackgroundEventRead",
+        "type": "object"
+      },
+      "BackgroundRead": {
+        "description": "The picture behind a playlist's videos.",
+        "properties": {
+          "added_by": {
+            "title": "Added By",
+            "type": "string"
+          },
+          "attribution_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Text"
+          },
+          "basis": {
+            "$ref": "#/components/schemas/RightsBasis"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "erased_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Erased At"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/BackgroundEventRead"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source_ref": {
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING_REVIEW",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "file_name",
+          "size_bytes",
+          "width",
+          "height",
+          "basis",
+          "source_ref",
+          "attribution_text",
+          "status",
+          "added_by",
+          "created_at",
+          "removed_at",
+          "erased_at",
+          "events"
+        ],
+        "title": "BackgroundRead",
+        "type": "object"
+      },
       "Blocker": {
         "properties": {
           "position": {
@@ -430,6 +617,55 @@
           "file"
         ],
         "title": "Body_add_audio_api_v1_tracks__track_id__audio_post",
+        "type": "object"
+      },
+      "Body_add_background_api_v1_playlists__playlist_id__backgrounds_post": {
+        "properties": {
+          "attribution_text": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution Text"
+          },
+          "basis": {
+            "enum": [
+              "PUBLIC_DOMAIN",
+              "LICENSED",
+              "OWNED",
+              "PROVIDER_TERMS"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "source_ref": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Source Ref",
+            "type": "string"
+          },
+          "use_confirmed": {
+            "title": "Use Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file",
+          "basis",
+          "source_ref",
+          "use_confirmed"
+        ],
+        "title": "Body_add_background_api_v1_playlists__playlist_id__backgrounds_post",
         "type": "object"
       },
       "Body_add_evidence_file_api_v1_tracks__track_id__evidence_files_post": {
@@ -1598,6 +1834,33 @@
         "title": "PlanTrackRead",
         "type": "object"
       },
+      "PlaylistBackgroundsRead": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earlier": {
+            "items": {
+              "$ref": "#/components/schemas/BackgroundRead"
+            },
+            "title": "Earlier",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "earlier"
+        ],
+        "title": "PlaylistBackgroundsRead",
+        "type": "object"
+      },
       "PlaylistCreate": {
         "properties": {
           "description": {
@@ -1918,6 +2181,17 @@
       },
       "RenderRequestRead": {
         "properties": {
+          "background_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -1981,6 +2255,7 @@
           "status",
           "job_id",
           "job_status",
+          "background_id",
           "manifest",
           "requested_by",
           "created_at"
@@ -3082,6 +3357,373 @@
         "summary": "Get Playlist",
         "tags": [
           "playlists"
+        ]
+      }
+    },
+    "/api/v1/playlists/{playlist_id}/backgrounds": {
+      "get": {
+        "operationId": "list_backgrounds_api_v1_playlists__playlist_id__backgrounds_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistBackgroundsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Backgrounds",
+        "tags": [
+          "playlist background"
+        ]
+      },
+      "post": {
+        "operationId": "add_background_api_v1_playlists__playlist_id__backgrounds_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_background_api_v1_playlists__playlist_id__backgrounds_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistBackgroundsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Background",
+        "tags": [
+          "playlist background"
+        ]
+      }
+    },
+    "/api/v1/playlists/{playlist_id}/backgrounds/{background_id}/decision": {
+      "post": {
+        "operationId": "decide_background_api_v1_playlists__playlist_id__backgrounds__background_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "background_id",
+            "required": true,
+            "schema": {
+              "title": "Background Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackgroundDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistBackgroundsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Background",
+        "tags": [
+          "playlist background"
+        ]
+      }
+    },
+    "/api/v1/playlists/{playlist_id}/backgrounds/{background_id}/file": {
+      "get": {
+        "operationId": "get_background_file_api_v1_playlists__playlist_id__backgrounds__background_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "background_id",
+            "required": true,
+            "schema": {
+              "title": "Background Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Background File",
+        "tags": [
+          "playlist background"
+        ]
+      }
+    },
+    "/api/v1/playlists/{playlist_id}/backgrounds/{background_id}/remove": {
+      "post": {
+        "description": "Remove the picture for good. Call it again if erased_at comes back empty.",
+        "operationId": "remove_background_api_v1_playlists__playlist_id__backgrounds__background_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "playlist_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Playlist Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "background_id",
+            "required": true,
+            "schema": {
+              "title": "Background Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaylistBackgroundsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Background",
+        "tags": [
+          "playlist background"
         ]
       }
     },

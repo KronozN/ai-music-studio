@@ -158,6 +158,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playlists/{playlist_id}/backgrounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Backgrounds */
+        get: operations["list_backgrounds_api_v1_playlists__playlist_id__backgrounds_get"];
+        put?: never;
+        /** Add Background */
+        post: operations["add_background_api_v1_playlists__playlist_id__backgrounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playlists/{playlist_id}/backgrounds/{background_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Background */
+        post: operations["decide_background_api_v1_playlists__playlist_id__backgrounds__background_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playlists/{playlist_id}/backgrounds/{background_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Background File */
+        get: operations["get_background_file_api_v1_playlists__playlist_id__backgrounds__background_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playlists/{playlist_id}/backgrounds/{background_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove Background
+         * @description Remove the picture for good. Call it again if erased_at comes back empty.
+         */
+        post: operations["remove_background_api_v1_playlists__playlist_id__backgrounds__background_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/playlists/{playlist_id}/jobs": {
         parameters: {
             query?: never;
@@ -652,6 +724,74 @@ export interface components {
          * @enum {string}
          */
         AudioVerdict: "PASSED" | "WARNINGS" | "FAILED";
+        /** BackgroundDecision */
+        BackgroundDecision: {
+            /** Comments */
+            comments?: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "APPROVED" | "REJECTED";
+        };
+        /** BackgroundEventRead */
+        BackgroundEventRead: {
+            /** Actor */
+            actor: string;
+            /** Comments */
+            comments: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "ADDED" | "APPROVED" | "REJECTED" | "REVOKED" | "REMOVED";
+            /** Self Approved */
+            self_approved: boolean;
+        };
+        /**
+         * BackgroundRead
+         * @description The picture behind a playlist's videos.
+         */
+        BackgroundRead: {
+            /** Added By */
+            added_by: string;
+            /** Attribution Text */
+            attribution_text: string | null;
+            basis: components["schemas"]["RightsBasis"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Erased At */
+            erased_at: string | null;
+            /** Events */
+            events: components["schemas"]["BackgroundEventRead"][];
+            /** File Name */
+            file_name: string;
+            /** Height */
+            height: number;
+            /** Id */
+            id: number;
+            /** Removed At */
+            removed_at: string | null;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Source Ref */
+            source_ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING_REVIEW" | "APPROVED" | "REJECTED";
+            /** Width */
+            width: number;
+        };
         /** Blocker */
         Blocker: {
             /** Position */
@@ -667,6 +807,22 @@ export interface components {
         Body_add_audio_api_v1_tracks__track_id__audio_post: {
             /** File */
             file: string;
+        };
+        /** Body_add_background_api_v1_playlists__playlist_id__backgrounds_post */
+        Body_add_background_api_v1_playlists__playlist_id__backgrounds_post: {
+            /** Attribution Text */
+            attribution_text?: string | null;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "PUBLIC_DOMAIN" | "LICENSED" | "OWNED" | "PROVIDER_TERMS";
+            /** File */
+            file: string;
+            /** Source Ref */
+            source_ref: string;
+            /** Use Confirmed */
+            use_confirmed: boolean;
         };
         /** Body_add_evidence_file_api_v1_tracks__track_id__evidence_files_post */
         Body_add_evidence_file_api_v1_tracks__track_id__evidence_files_post: {
@@ -1026,6 +1182,12 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** PlaylistBackgroundsRead */
+        PlaylistBackgroundsRead: {
+            current: components["schemas"]["BackgroundRead"] | null;
+            /** Earlier */
+            earlier: components["schemas"]["BackgroundRead"][];
+        };
         /** PlaylistCreate */
         PlaylistCreate: {
             /** Description */
@@ -1145,6 +1307,8 @@ export interface components {
         };
         /** RenderRequestRead */
         RenderRequestRead: {
+            /** Background Id */
+            background_id: number | null;
             /**
              * Created At
              * Format: date-time
@@ -1669,6 +1833,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaylistRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_backgrounds_api_v1_playlists__playlist_id__backgrounds_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistBackgroundsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_background_api_v1_playlists__playlist_id__backgrounds_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                playlist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_background_api_v1_playlists__playlist_id__backgrounds_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistBackgroundsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_background_api_v1_playlists__playlist_id__backgrounds__background_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                playlist_id: string;
+                background_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackgroundDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistBackgroundsRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_background_file_api_v1_playlists__playlist_id__backgrounds__background_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                playlist_id: string;
+                background_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_background_api_v1_playlists__playlist_id__backgrounds__background_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                playlist_id: string;
+                background_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistBackgroundsRead"];
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,7 @@ from uuid import UUID
 from ams_core.audio_quality import AudioVerdict
 from ams_core.enums import RightsStatus
 from ams_core.rights_rules import unmet_requirements
-from ams_db.models import Playlist, PlaylistTrack, Track
+from ams_db.models import Playlist, PlaylistBackground, PlaylistTrack, Track
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -94,6 +94,34 @@ def remove_track(db: Session, workspace_id: UUID, playlist_id: UUID, track_id: U
     return True
 
 
+def newest_background(
+    db: Session, workspace_id: UUID, playlist_id: UUID
+) -> PlaylistBackground | None:
+    """The newest picture, even if it was removed: an older one never comes back by itself."""
+    return db.scalar(
+        select(PlaylistBackground)
+        .where(
+            PlaylistBackground.workspace_id == workspace_id,
+            PlaylistBackground.playlist_id == playlist_id,
+        )
+        .order_by(PlaylistBackground.id.desc())
+        .limit(1)
+        # Never an older copy from this session: it may have been refused a moment ago.
+        .execution_options(populate_existing=True)
+    )
+
+
+def _background_problem(db: Session, workspace_id: UUID, playlist_id: UUID) -> str | None:
+    picture = newest_background(db, workspace_id, playlist_id)
+    if picture is None or picture.removed_at is not None:
+        return None  # the plain background
+    if picture.status == RightsStatus.REJECTED.value:
+        return "The background picture was rejected. Add another one or remove it."
+    if picture.status != RightsStatus.APPROVED.value:
+        return "The background picture has not been approved yet."
+    return None
+
+
 def _audio_problem(db: Session, track: Track) -> str | None:
     if track.audio is None:
         return "has no audio file."
@@ -141,4 +169,6 @@ def render_blockers(db: Session, workspace_id: UUID, playlist_id: UUID) -> list[
                     reason=f"{label}: {problem}",
                 )
             )
+    if picture_problem := _background_problem(db, workspace_id, playlist_id):
+        blockers.append(Blocker(reason=picture_problem))
     return blockers

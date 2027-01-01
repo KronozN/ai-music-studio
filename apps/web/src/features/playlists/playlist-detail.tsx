@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { StatusBadge } from "@/components/status-badge";
 import { JobsPanel } from "@/features/jobs/jobs-panel";
+import { BackgroundPanel } from "./background-panel";
 import {
   useAddPlaylistTrack,
   useJobs,
@@ -134,6 +135,8 @@ export function PlaylistDetail({ playlistId }: { playlistId: string }) {
         </div>
       </section>
 
+      <BackgroundPanel playlistId={playlistId} />
+
       <JobsPanel playlistId={playlistId} />
 
       <section className="rounded-xl border border-neutral-800 bg-neutral-900 p-5">
@@ -170,6 +173,7 @@ export function PlaylistDetail({ playlistId }: { playlistId: string }) {
           {renders.map((r) => (
             <li key={r.id} className="rounded-lg bg-neutral-800/60 p-3">
               {r.render_type === "PREVIEW" ? "Preview" : "Final"} · {r.manifest.length} track(s) ·{" "}
+              {r.background_id !== null && "with a picture · "}
               {new Date(r.created_at).toLocaleString()} · {r.requested_by}
               {!r.job_id && " · recorded before videos could be made"}
             </li>
