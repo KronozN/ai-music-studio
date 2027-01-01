@@ -2,7 +2,6 @@
 
 import hashlib
 import io
-import warnings
 from dataclasses import dataclass
 
 from ams_core.evidence_files import MAX_BYTES, clean_file_name
@@ -10,6 +9,7 @@ from PIL import Image
 
 MIN_WIDTH, MIN_HEIGHT = 1280, 720
 MAX_PIXELS = 40_000_000
+TOO_MANY_PIXELS = "The picture has more than 40 megapixels."
 _FORMATS = ("PNG", "JPEG")
 # MPO is a JPEG with extra pictures inside, as some phones save it. Only the first one is used.
 _TYPES = {"PNG": "image/png", "JPEG": "image/jpeg", "MPO": "image/jpeg"}
@@ -36,24 +36,24 @@ def check_image(file_name: str, data: bytes) -> CheckedImage:
     if len(data) > MAX_BYTES:
         raise ImageFileError("The picture is larger than 10 MB.")
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", Image.DecompressionBombWarning)  # limited below
-            image = Image.open(io.BytesIO(data), formats=_FORMATS)
-            width, height = image.size
-            if width * height > MAX_PIXELS:
-                raise ImageFileError("The picture has more than 40 megapixels.")
-            if image.getexif().get(_ORIENTATION) in (5, 6, 7, 8):  # a phone held upright
-                width, height = height, width
-            # Browsers play an animation, but the video would show a still nobody reviewed.
-            if image.format == "PNG" and image.is_animated:
-                raise ImageFileError("Animated pictures are not accepted. Use a still one.")
-            if image.mode.startswith(("I", "F")):
-                raise ImageFileError("Save the picture with 8 bits per channel and try again.")
-            content_type = _TYPES[image.format]
-            image.draft("RGB", (MIN_WIDTH, MIN_HEIGHT))  # JPEG: read it small, but to the end
-            image.load()
+        image = Image.open(io.BytesIO(data), formats=_FORMATS)
+        width, height = image.size
+        if width * height > MAX_PIXELS:
+            raise ImageFileError(TOO_MANY_PIXELS)
+        if image.getexif().get(_ORIENTATION) in (5, 6, 7, 8):  # a phone held upright
+            width, height = height, width
+        # Browsers play an animation, but the video would show a still nobody reviewed.
+        if image.format == "PNG" and image.is_animated:
+            raise ImageFileError("Animated pictures are not accepted. Use a still one.")
+        if image.mode.startswith(("I", "F")):
+            raise ImageFileError("Save the picture with 8 bits per channel and try again.")
+        content_type = _TYPES[image.format]
+        image.draft("RGB", (MIN_WIDTH, MIN_HEIGHT))  # JPEG: read it small, but to the end
+        image.load()
     except ImageFileError:
         raise
+    except Image.DecompressionBombError as exc:  # Pillow's own limit, far above ours
+        raise ImageFileError(TOO_MANY_PIXELS) from exc
     except Exception as exc:  # Pillow raises many kinds of error for damaged files
         raise ImageFileError("Only undamaged PNG or JPEG pictures are accepted.") from exc
     if width < MIN_WIDTH or height < MIN_HEIGHT:

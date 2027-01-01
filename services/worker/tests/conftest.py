@@ -46,6 +46,8 @@ def engine():
 @pytest.fixture
 def sessions(engine):
     with engine.begin() as conn:
+        # Only tests may empty the append-only tables: this skips their triggers.
+        conn.execute(text("set local session_replication_role = replica"))
         conn.execute(text("truncate workspaces cascade"))
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 

@@ -85,6 +85,7 @@ def test_a_phone_photo_with_extra_pictures_inside_is_a_jpeg():
         (picture(kind="JPEG")[:-400], "Only undamaged"),
         (picture(size=(1279, 720)), "at least 1280 x 720"),
         (picture(size=(8000, 5001), colour=0, mode="1"), "40 megapixels"),
+        (picture(size=(20000, 10000), colour=0, mode="1"), "40 megapixels"),
         (picture(colour=0, mode="I;16"), "8 bits"),
         (_several("PNG"), "Animated"),
         (b"\x89PNG\r\n\x1a\n" + bytes(10 * 1024 * 1024), "larger than 10 MB"),
@@ -189,6 +190,13 @@ def test_the_history_cannot_be_changed(client, engine):
     _add(client, playlist_id)
     with pytest.raises(DBAPIError, match="append-only"), engine.begin() as conn:
         conn.execute(text("delete from playlist_background_events"))
+
+
+def test_the_database_refuses_an_empty_source(client, engine):
+    playlist_id, _ = _ready(client, engine)
+    _add(client, playlist_id)
+    with pytest.raises(DBAPIError, match="source_chk"), engine.begin() as conn:
+        conn.execute(text("update playlist_backgrounds set source_ref = ' '"))
 
 
 # ---------- in videos ----------
