@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # Used by audio checks (ADR-0027).
     ffmpeg_path: str = "ffmpeg"
     audio_check_timeout_seconds: float = Field(default=300, gt=0)
+    render_timeout_seconds: float = Field(default=1800, gt=0)  # preview videos (ADR-0028)
 
     # Automatic retries of a failing step, after its first attempt.
     job_max_retries: int = Field(default=3, ge=0)

@@ -102,6 +102,20 @@ class AudioCheckRead(BaseModel):
     report: AudioReport | None
 
 
+class ChapterRead(BaseModel):
+    title: str
+    start_ms: int
+
+
+class RenderedVideoRead(BaseModel):
+    """A finished preview. The video itself has its own address."""
+
+    render_request_id: UUID
+    size_bytes: int
+    duration_ms: int
+    chapters: list[ChapterRead]
+
+
 class JobDetail(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -120,3 +134,4 @@ class JobDetail(BaseModel):
     steps: list[JobStepRead]
     stages: list[JobStageRead]
     plan: PlaylistPlanRead | None
+    render: RenderedVideoRead | None

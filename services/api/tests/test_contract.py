@@ -23,6 +23,9 @@ def test_render_manifest_is_fully_typed_in_the_schema():
     assert set(schemas["ManifestItem"]["properties"]) == {
         "approval_id",
         "approval_event_id",
+        "audio_id",
+        "duration_ms",
+        "gain_db",
         "position",
         "self_approved",
         "title",

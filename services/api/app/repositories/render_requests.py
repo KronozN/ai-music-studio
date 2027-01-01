@@ -15,3 +15,15 @@ def list_for_playlist(db: Session, workspace_id: UUID, playlist_id: UUID) -> lis
         .order_by(RenderRequest.created_at.desc())
     )
     return list(db.scalars(stmt))
+
+
+def get(
+    db: Session, workspace_id: UUID, playlist_id: UUID, request_id: UUID
+) -> RenderRequest | None:
+    return db.scalar(
+        select(RenderRequest).where(
+            RenderRequest.workspace_id == workspace_id,
+            RenderRequest.playlist_id == playlist_id,
+            RenderRequest.id == request_id,
+        )
+    )

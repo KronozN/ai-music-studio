@@ -136,3 +136,19 @@ def test_a_signed_link_covers_one_file_for_a_limited_time():
 def test_an_unexpected_answer_is_not_used_as_a_link(answer):
     with pytest.raises(StorageError):
         _storage(lambda request: httpx.Response(200, json=answer)).signed_url("a", 60)
+
+
+def test_an_upload_link_covers_one_file_and_may_replace_it():
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        signed = "/object/upload/sign/license-evidence/renders/a.mp4?token=abc"
+        return httpx.Response(200, json={"url": signed, "token": "abc"})
+
+    root = "https://proj.supabase.co/storage/v1/object/upload/sign/license-evidence/renders/a.mp4"
+    assert _storage(handler).signed_upload_url("renders/a.mp4") == f"{root}?token=abc"
+    assert (seen[0].method, str(seen[0].url)) == ("POST", root)
+    assert seen[0].headers["x-upsert"] == "true"
+    with pytest.raises(StorageError):
+        _storage(lambda r: httpx.Response(200, json={"url": "https://evil"})).signed_upload_url("a")

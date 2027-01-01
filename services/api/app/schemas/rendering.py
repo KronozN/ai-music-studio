@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from ams_core.enums import RenderType
+from ams_core.jobs import JobStatus
 from pydantic import BaseModel, ConfigDict
 
 from app.schemas.common import UtcDatetime
@@ -42,6 +43,10 @@ class ManifestItem(BaseModel):
     approval_event_id: int | None = None
     approval_id: int | None = None  # the approvals row this render relied on (new manifests)
     self_approved: bool | None = None  # default covers requests created before Step 1.6
+    # The exact recording and how it is played. None on requests from before ADR-0028.
+    audio_id: int | None = None
+    duration_ms: int | None = None
+    gain_db: float | None = None
 
 
 class RenderRequestRead(BaseModel):
@@ -50,7 +55,9 @@ class RenderRequestRead(BaseModel):
     id: UUID
     playlist_id: UUID
     render_type: RenderType
-    status: str
+    status: str  # as first saved; job_status says how the video is doing
+    job_id: UUID | None  # None: requested before videos could be made
+    job_status: JobStatus | None
     manifest: list[ManifestItem]
     requested_by: str
     created_at: UtcDatetime

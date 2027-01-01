@@ -1,7 +1,7 @@
 from dataclasses import replace
 
 import pytest
-from ams_core.audio_quality import AudioMeasures, Silence, assess
+from ams_core.audio_quality import AudioMeasures, Silence, assess, level_gain_db
 
 GOOD = AudioMeasures(
     expected_ms=230_000,
@@ -47,3 +47,17 @@ def test_a_silent_file_is_reported_once_and_many_gaps_are_summed_up():
     assert len(assess(silent)[1]) == 1
     gaps = tuple(Silence(i * 10_000, i * 10_000 + 6_000) for i in range(8))
     assert assess(replace(GOOD, silences=gaps))[1][-1].message == "3 more long silences."
+
+
+@pytest.mark.parametrize(
+    ("loudness", "peak", "gain"),
+    [
+        (-8.8, 0.2, -5.2),  # loud music is turned down
+        (-20.0, -10.0, 6.0),  # quiet music is turned up
+        (-20.0, -3.0, 2.0),  # but never past the peak limit
+        (-14.0, 0.5, -1.5),
+        (None, None, 0.0),
+    ],
+)
+def test_the_gain_makes_tracks_equally_loud(loudness, peak, gain):
+    assert level_gain_db(loudness, peak) == gain

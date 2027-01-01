@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
+from test_rights_and_rendering import approved_track
 
 API = "/api/v1"
 PLAYLIST = {"name": "Autumn focus", "genres": ["Lo-fi"], "target_duration_minutes": 45}
@@ -126,9 +127,8 @@ def test_solo_self_approval_is_allowed_and_flagged(client):
     assert approved_event(response)["self_approved"] is True
 
 
-def test_render_manifest_records_self_approval(client):
-    track_id = prepare_submitted_track(client)
-    assert decide(client, track_id, decision="APPROVED").status_code == 200
+def test_render_manifest_records_self_approval(client, engine):
+    track_id = approved_track(client, engine)
     playlist_id = client.post(f"{API}/playlists", json=PLAYLIST).json()["id"]
     client.post(f"{API}/playlists/{playlist_id}/tracks", json={"track_id": track_id})
 

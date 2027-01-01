@@ -211,6 +211,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/playlists/{playlist_id}/render-requests/{request_id}/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Render Video */
+        get: operations["get_render_video_api_v1_playlists__playlist_id__render_requests__request_id__video_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/playlists/{playlist_id}/tracks": {
         parameters: {
             query?: never;
@@ -667,6 +684,13 @@ export interface components {
             /** File */
             file: string;
         };
+        /** ChapterRead */
+        ChapterRead: {
+            /** Start Ms */
+            start_ms: number;
+            /** Title */
+            title: string;
+        };
         /** DecisionRequest */
         DecisionRequest: {
             /** Audio Id */
@@ -797,6 +821,7 @@ export interface components {
             plan: components["schemas"]["PlaylistPlanRead"] | null;
             /** Playlist Id */
             playlist_id: string | null;
+            render: components["schemas"]["RenderedVideoRead"] | null;
             /** Requested By */
             requested_by: string;
             /** Stages */
@@ -814,7 +839,7 @@ export interface components {
          * JobKind
          * @enum {string}
          */
-        JobKind: "PLAYLIST_PLAN" | "AUDIO_CHECK" | "PIPELINE_CHECK";
+        JobKind: "PLAYLIST_PLAN" | "AUDIO_CHECK" | "RENDER_PREVIEW" | "PIPELINE_CHECK";
         /** JobStageRead */
         JobStageRead: {
             /** Attempt */
@@ -948,6 +973,12 @@ export interface components {
             approval_event_id?: number | null;
             /** Approval Id */
             approval_id?: number | null;
+            /** Audio Id */
+            audio_id?: number | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Gain Db */
+            gain_db?: number | null;
             /** Position */
             position: number;
             /** Self Approved */
@@ -1124,6 +1155,9 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Job Id */
+            job_id: string | null;
+            job_status: components["schemas"]["JobStatus"] | null;
             /** Manifest */
             manifest: components["schemas"]["ManifestItem"][];
             /**
@@ -1142,6 +1176,23 @@ export interface components {
          * @enum {string}
          */
         RenderType: "PREVIEW" | "FINAL";
+        /**
+         * RenderedVideoRead
+         * @description A finished preview. The video itself has its own address.
+         */
+        RenderedVideoRead: {
+            /** Chapters */
+            chapters: components["schemas"]["ChapterRead"][];
+            /** Duration Ms */
+            duration_ms: number;
+            /**
+             * Render Request Id
+             * Format: uuid
+             */
+            render_request_id: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** RevokeRequest */
         RevokeRequest: {
             /** Reason */
@@ -1792,6 +1843,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RenderRequestRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_render_video_api_v1_playlists__playlist_id__render_requests__request_id__video_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-id"?: string | null;
+            };
+            path: {
+                playlist_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The finished video. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
                 };
             };
             /** @description Validation Error */

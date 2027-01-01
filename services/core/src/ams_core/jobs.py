@@ -11,6 +11,7 @@ from ams_core.permissions import Permission
 class JobKind(StrEnum):
     PLAYLIST_PLAN = "PLAYLIST_PLAN"  # proposes tracks; a person approves before they apply
     AUDIO_CHECK = "AUDIO_CHECK"  # measures one audio file; about a track, not a playlist
+    RENDER_PREVIEW = "RENDER_PREVIEW"  # makes a small video; a person watches it and decides
     PIPELINE_CHECK = "PIPELINE_CHECK"  # no AI and no cost; proves the pipeline works
 
 
@@ -76,6 +77,7 @@ class Step:
 PIPELINES: dict[JobKind, tuple[Step, ...]] = {
     JobKind.PLAYLIST_PLAN: (Step("plan"), Step("review", gate=True), Step("apply")),
     JobKind.AUDIO_CHECK: (Step("check"),),
+    JobKind.RENDER_PREVIEW: (Step("render"), Step("review", gate=True)),
     JobKind.PIPELINE_CHECK: (Step("prepare"), Step("review", gate=True), Step("finish")),
 }
 

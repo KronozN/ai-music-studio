@@ -197,6 +197,11 @@ class MemoryStorage:
         self.signed += 1
         return f"https://storage.test/{path}?token={self.signed}"
 
+    def signed_upload_url(self, path):
+        if self.fail_sign:
+            raise StorageError("sign failed")
+        return f"https://storage.test/upload/{path}?token=write"
+
 
 @pytest.fixture
 def storage():

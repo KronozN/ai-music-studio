@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import AuthUser
 from app.repositories import tracks as repo
-from app.services import rendering, rights
+from app.services import rendering, renders, rights
 from app.services.errors import Conflict
 from app.services.storage import EvidenceStorage, StorageError
 
@@ -94,7 +94,7 @@ def _take_out_of_library(
     db.commit()
 
 
-def _erase(track: Track, storage: EvidenceStorage | None) -> bool:
+def _erase(db: Session, track: Track, storage: EvidenceStorage | None) -> bool:
     """Try every file, so that one that cannot be erased does not protect the others."""
     done = True
     for asset in track.audio_files:
@@ -105,7 +105,8 @@ def _erase(track: Track, storage: EvidenceStorage | None) -> bool:
         except StorageError:
             done = False
             logger.exception("Could not erase %s of removed track %s", asset.id, track.id)
-    return done
+    # Videos made with the track contain its music too.
+    return renders.erase_with(db, track, storage) and done
 
 
 def remove(
@@ -119,7 +120,7 @@ def remove(
     """Remove the track, then erase its files. Safe to repeat if erasing failed."""
     if track.removed_at is None:
         _take_out_of_library(db, track, reason, note, actor)
-    if track.audio_erased_at is None and _erase(track, storage):
+    if track.audio_erased_at is None and _erase(db, track, storage):
         track.audio_erased_at = utc_now()
         db.commit()
     return track

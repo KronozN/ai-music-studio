@@ -7,12 +7,14 @@ import { StatusBadge } from "@/components/status-badge";
 import { JobsPanel } from "@/features/jobs/jobs-panel";
 import {
   useAddPlaylistTrack,
+  useJobs,
+  useMe,
   usePlaylist,
   usePlaylistTracks,
   useReadiness,
   useRemovePlaylistTrack,
   useRenders,
-  useRequestRender,
+  useRequestPreview,
   useTracks,
 } from "@/lib/query/hooks";
 
@@ -27,10 +29,14 @@ export function PlaylistDetail({ playlistId }: { playlistId: string }) {
   const rendersQuery = useRenders(playlistId);
   const addTrack = useAddPlaylistTrack(playlistId);
   const removeTrack = useRemovePlaylistTrack(playlistId);
-  const requestRender = useRequestRender(playlistId);
+  const requestPreview = useRequestPreview(playlistId);
+  const canRender = useMe().data?.permissions.includes("REQUEST_RENDER") ?? false;
+  const rendering = (useJobs(playlistId).data ?? []).some(
+    (job) => job.kind === "RENDER_PREVIEW" && ["PENDING", "PROCESSING"].includes(job.status),
+  );
   const [selected, setSelected] = useState("");
 
-  const actions = [addTrack, removeTrack, requestRender];
+  const actions = [addTrack, removeTrack, requestPreview];
   const busy = actions.some((a) => a.isPending);
   const problem = actions.find((a) => a.error)?.error;
   const loadError = [playlistQuery, itemsQuery, tracksQuery, readinessQuery, rendersQuery].find(
@@ -134,27 +140,26 @@ export function PlaylistDetail({ playlistId }: { playlistId: string }) {
         <h2 className="font-semibold">Render readiness</h2>
         {readiness.ready ? (
           <p className="mt-2 text-sm text-emerald-300">
-            Every track is rights-approved. This playlist may be rendered.
+            Every track is rights-approved and its audio is sound. You can make a video.
           </p>
         ) : (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-200">
             {readiness.blockers.map((b) => <li key={b.reason}>{b.reason}</li>)}
           </ul>
         )}
-        <div className="mt-4 flex gap-3">
-          {(["PREVIEW", "FINAL"] as const).map((type) => (
-            <button key={type} disabled={busy || !readiness.ready}
-              className="rounded-lg border border-neutral-700 px-4 py-2 text-sm hover:bg-neutral-800 disabled:opacity-50"
-              onClick={() => {
-                clearProblem();
-                requestRender.mutate(type);
-              }}>
-              Request {type.toLowerCase()} render
-            </button>
-          ))}
-        </div>
+        {canRender && (
+          <button disabled={busy || rendering || !readiness.ready}
+            className="mt-4 rounded-lg border border-neutral-700 px-4 py-2 text-sm hover:bg-neutral-800 disabled:opacity-50"
+            onClick={() => {
+              clearProblem();
+              requestPreview.mutate();
+            }}>
+            {requestPreview.isPending ? "Starting…" : "Make preview video"}
+          </button>
+        )}
         <p className="mt-2 text-xs text-neutral-500">
-          The buttons mirror the rule for convenience; the API enforces it independently.
+          A preview is a small, low-quality video for checking the order, the sound and the titles.
+          It costs nothing and is not published. Follow it and watch it under Jobs.
         </p>
       </section>
 
@@ -164,14 +169,12 @@ export function PlaylistDetail({ playlistId }: { playlistId: string }) {
           {renders.length === 0 && <li className="text-neutral-500">None yet.</li>}
           {renders.map((r) => (
             <li key={r.id} className="rounded-lg bg-neutral-800/60 p-3">
-              {r.render_type} · {r.status} · {r.manifest.length} track(s) ·{" "}
+              {r.render_type === "PREVIEW" ? "Preview" : "Final"} · {r.manifest.length} track(s) ·{" "}
               {new Date(r.created_at).toLocaleString()} · {r.requested_by}
+              {!r.job_id && " · recorded before videos could be made"}
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-neutral-500">
-          Requests are recorded as QUEUED. No worker processes them yet.
-        </p>
       </section>
     </div>
   );

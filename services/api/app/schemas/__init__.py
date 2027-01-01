@@ -8,6 +8,7 @@ from app.schemas.jobs import (
     JobStageRead,
     JobStepRead,
     PlaylistPlanRead,
+    RenderedVideoRead,
 )
 from app.schemas.me import MeResponse, UserInfo, WorkspaceInfo
 from app.schemas.playlists import PlaylistCreate, PlaylistRead
@@ -68,6 +69,7 @@ __all__ = [
     "RenderReadiness",
     "RenderRequestCreate",
     "RenderRequestRead",
+    "RenderedVideoRead",
     "RevokeRequest",
     "TrackCreate",
     "TrackDetail",
